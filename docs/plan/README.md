@@ -63,7 +63,7 @@ beatsperyear에서 확인한 것 중 계획에 반영한 것:
 | M4f | Traktor NML·Serato 크레이트 쓰기(6순위) | 완료 | M1 export |
 | M4g | Set builder 전환 큐 내보내기(7순위) | 완료 | M4 |
 | M5 | 오디오 기반 + LUFS 측정 + 320 체크 | 완료([04-audio.md](04-audio.md) 구현 상태) | – |
-| M6 | BPM·키 감지 + 파형 | L | M5 |
+| M6 | BPM·키 감지 + 파형 | 완료([04-audio.md](04-audio.md) 구현 상태) | M5 |
 | M7 | 오토 큐 + Rekordbox XML 큐 내보내기 | L | M5, M6, M1 export |
 | M8 | 스템 분리(보컬/반주 → 4스템) | L | M5 |
 | M9 | 추가 기능(오디오→MIDI, 코드 인식, Serato 큐 읽기 등) | – | – |

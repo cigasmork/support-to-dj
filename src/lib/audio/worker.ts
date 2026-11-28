@@ -6,7 +6,7 @@ export type AnalyzeRequest =
   | { type: 'pcm'; id: number; name: string; size: number; sampleRate: number; channels: Float32Array[] };
 
 export type AnalyzeResponse =
-  | { type: 'stage'; id: number; stage: 'decode' | 'loudness' | 'spectrum' }
+  | { type: 'stage'; id: number; stage: 'decode' | 'loudness' | 'spectrum' | 'rhythm' }
   | { type: 'done'; id: number; result: AnalysisResult }
   /** 직접 디코딩할 수 없는 형식: 메인 스레드에서 브라우저로 디코딩해서 다시 보내 달라 */
   | { type: 'need-browser-decode'; id: number }
@@ -20,7 +20,7 @@ const scope = self as unknown as {
 scope.onmessage = (e) => {
   const req = e.data;
   try {
-    const stage = (s: 'loudness' | 'spectrum') => scope.postMessage({ type: 'stage', id: req.id, stage: s });
+    const stage = (s: 'loudness' | 'spectrum' | 'rhythm') => scope.postMessage({ type: 'stage', id: req.id, stage: s });
     if (req.type === 'file') {
       scope.postMessage({ type: 'stage', id: req.id, stage: 'decode' });
       // 우리 파서가 못 읽는 변형(ADPCM·μ-law WAV, 압축 AIFF-C 등)은 브라우저 디코딩으로 넘긴다

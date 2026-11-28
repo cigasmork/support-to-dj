@@ -9,7 +9,7 @@ import { loadAnalysis, saveAnalysis } from '../store/db';
 import { ANALYSIS_VERSION, sniffSampleRate, type AnalysisResult } from './analyze';
 import type { AnalyzeRequest, AnalyzeResponse } from './worker';
 
-export type Stage = 'queued' | 'hash' | 'decode' | 'loudness' | 'spectrum' | 'done' | 'error' | 'cached';
+export type Stage = 'queued' | 'hash' | 'decode' | 'loudness' | 'spectrum' | 'rhythm' | 'done' | 'error' | 'cached';
 
 export const STAGE_LABEL: Record<Stage, string> = {
   queued: '대기',
@@ -17,6 +17,7 @@ export const STAGE_LABEL: Record<Stage, string> = {
   decode: '디코딩',
   loudness: '음량 측정',
   spectrum: '스펙트럼',
+  rhythm: 'BPM·키',
   done: '완료',
   error: '실패',
   cached: '저장된 결과',

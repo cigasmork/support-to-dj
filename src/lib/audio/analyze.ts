@@ -7,11 +7,14 @@ import type { Pcm } from '../flac/types';
 import { decodeWav } from '../flac/wav';
 import { decodeAiff, isAiff } from './aiff';
 import { measureLoudness, type LoudnessResult } from './loudness';
+import { detectKey, type KeyResult } from './key';
 import { judgeQuality, type QualityResult } from './quality';
+import { detectTempo, onsetEnvelope, resampleTo, type TempoResult } from './rhythm';
 import { analyzeSpectrum, type SpectrumResult } from './spectrum';
+import { waveform3, type Waveform } from './waveform';
 
 /** 알고리즘이 바뀌면 올린다(저장된 결과를 다시 분석) */
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 2;
 
 export interface DecodedAudio {
   sampleRate: number;
@@ -36,6 +39,10 @@ export interface AnalysisResult {
   loudness: LoudnessResult;
   spectrum: SpectrumResult;
   quality: QualityResult;
+  /** BPM·비트그리드(짧거나 박이 없으면 undefined) */
+  tempo?: TempoResult;
+  key?: KeyResult;
+  waveform: Waveform;
   analyzedAt: string;
 }
 
@@ -77,7 +84,7 @@ export function decodeLossless(name: string, bytes: Uint8Array): DecodedAudio | 
 export function analyzeDecoded(
   audio: DecodedAudio,
   meta: { name: string; size: number; lossless: boolean },
-  onStage?: (stage: 'loudness' | 'spectrum') => void,
+  onStage?: (stage: 'loudness' | 'spectrum' | 'rhythm') => void,
 ): AnalysisResult {
   const { sampleRate, channels } = audio;
   const n = channels[0]?.length ?? 0;
@@ -92,6 +99,11 @@ export function analyzeDecoded(
     for (const c of channels) for (let i = 0; i < n; i++) mono[i] += c[i] / channels.length;
   }
   const spectrum = analyzeSpectrum(mono, sampleRate);
+  const waveform = waveform3(mono, sampleRate);
+  onStage?.('rhythm');
+  const small = resampleTo(mono, sampleRate);
+  const tempo = detectTempo(onsetEnvelope(small));
+  const key = detectKey(small);
   const container = extOf(meta.name) || 'audio';
   const kbps = durationSec > 0 ? (meta.size * 8) / durationSec / 1000 : undefined;
   // m4a는 비트레이트로 ALAC(무손실)인지 가린다
@@ -121,6 +133,9 @@ export function analyzeDecoded(
     loudness,
     spectrum,
     quality,
+    tempo,
+    key,
+    waveform,
     analyzedAt: new Date().toISOString(),
   };
 }

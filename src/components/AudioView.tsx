@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { compareWithTrack, fillFromAnalysis, libraryMatcher, type Comparison } from '../lib/audio/library';
+import type { ExportJob } from '../lib/export/formats';
+import { ExportButtons } from './ExportButtons';
+import { KeyChip } from './KeyChip';
 import type { AnalysisResult } from '../lib/audio/analyze';
 import { STAGE_LABEL } from '../lib/audio/client';
 import { penalties } from '../lib/audio/platforms';
@@ -15,31 +19,8 @@ const fmtDb = (v: number, unit: string) => (Number.isFinite(v) ? `${v.toFixed(1)
 const fmtTime = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const khz = (hz: number) => `${(hz / 1000).toFixed(1)}kHz`;
 
-const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/\.[a-z0-9]+$/, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-
-/** 파일 이름(또는 "아티스트 - 제목")과 길이(±2초)로 라이브러리 곡 찾기 */
 function useLibraryIndex(library: ParsedLibrary | undefined) {
-  return useMemo(() => {
-    const m = new Map<string, Track[]>();
-    for (const t of library?.tracks ?? []) {
-      const keys = new Set<string>();
-      const base = t.location?.split(/[\\/]/).pop();
-      if (base) keys.add(fold(base));
-      if (t.artist) keys.add(fold(`${t.artist} - ${t.title}`));
-      for (const k of keys) (m.get(k) ?? m.set(k, []).get(k)!).push(t);
-    }
-    return (name: string, durationSec?: number): Track | undefined => {
-      const list = m.get(fold(name)) ?? [];
-      return list.find((t) => !durationSec || !t.durationSec || Math.abs(t.durationSec - durationSec) <= 2) ?? undefined;
-    };
-  }, [library]);
+  return useMemo(() => libraryMatcher(library), [library]);
 }
 
 export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
@@ -70,12 +51,15 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
 
   const exportCsv = () => {
     const q = (s: string | number | undefined) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-    const lines = ['파일,형식,샘플레이트,비트,kbps,길이(초),통합 LUFS,트루 피크 dBTP,LRA,차단 주파수 Hz,절벽,음질 판정,추정 음질,근거'];
+    const lines = ['파일,BPM,키,키 신뢰도,형식,샘플레이트,비트,kbps,길이(초),통합 LUFS,트루 피크 dBTP,LRA,차단 주파수 Hz,절벽,음질 판정,추정 음질,근거'];
     for (const x of done) {
       const r = x.result!;
       lines.push(
         [
           q(r.name),
+          r.tempo?.bpm ?? '',
+          r.key?.camelot ?? '',
+          r.key?.confidence ?? '',
           q(r.container),
           r.sampleRate,
           r.bits ?? '',
@@ -144,6 +128,7 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
             <button className="ghost sm" onClick={exportCsv} disabled={!done.length}>
               결과 CSV
             </button>
+            {library && <FillExport items={done} library={library} findTrack={findTrack} />}
             <button className="link small" onClick={() => audioSession.clear()}>
               목록 비우기
             </button>
@@ -151,6 +136,7 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
           <div className="au-table" role="table">
             <div className="au-tr au-th" role="row">
               <span>파일</span>
+              <span className="num">BPM · 키</span>
               <span className="num">LUFS</span>
               <span className="num">트루 피크</span>
               <span>음질</span>
@@ -183,6 +169,10 @@ function Row({ item: x, on, onPick }: { item: AudioItem; on: boolean; onPick: ()
           {x.stage === 'cached' ? ' · 저장된 결과' : ''}
         </span>
       </span>
+      <span className="num au-bk">
+        {r?.tempo ? r.tempo.bpm.toFixed(r.tempo.bpm % 1 ? 2 : 0) : r ? '–' : ''}
+        {r?.key ? <KeyChip camelot={r.key.camelot} /> : null}
+      </span>
       <span className="num">{r ? fmtDb(r.loudness.integrated, '') : ''}</span>
       <span className={`num${r && r.loudness.truePeakDb > -1 ? ' au-hot' : ''}`}>{r ? fmtDb(r.loudness.truePeakDb, '') : ''}</span>
       <span>{r ? <span className={`au-chip ${r.quality.verdict}`}>{VERDICT_LABEL[r.quality.verdict]}</span> : x.error ? <span className="au-chip fake">실패</span> : <span className="au-spin" />}</span>
@@ -209,6 +199,8 @@ function Detail({ item, track }: { item: AudioItem; track?: Track }) {
           {track.fileType ? ` · ${track.fileType.toUpperCase()}` : ''} · <a href="#/gig">Gig check에서 보기 →</a>
         </p>
       )}
+
+      <RhythmCard r={r} track={track} />
 
       <div className="au-grid">
         <div className="au-card">
@@ -354,5 +346,160 @@ function LoudnessChart({ r }: { r: AnalysisResult }) {
         </text>
       )}
     </svg>
+  );
+}
+
+const BPM_TEXT: Record<Comparison['bpm'], string> = { same: '같음', half: '라이브러리가 절반', double: '라이브러리가 두 배', differs: '다름', missing: '라이브러리에 없음' };
+const KEY_TEXT: Record<Comparison['key'], string> = {
+  same: '같음',
+  relative: '나란한조(장·단조만 다름)',
+  adjacent: '인접 키',
+  differs: '다름',
+  missing: '라이브러리에 없음',
+};
+
+function RhythmCard({ r, track }: { r: AnalysisResult; track?: Track }) {
+  const cmp = track ? compareWithTrack(r, track) : undefined;
+  const t = r.tempo;
+  const k = r.key;
+  const others = t ? t.alternatives.filter((a) => Math.abs(a.bpm - t.bpm) > 1).map((a) => a.bpm.toFixed(1)) : [];
+  return (
+    <div className="au-card au-rhythm">
+      <div className="au-rhythm-top">
+        <div className="au-stat">
+          <span className="muted small">BPM</span>
+          <b className="num">{t ? t.bpm.toFixed(t.bpm % 1 ? 2 : 0) : '–'}</b>
+          <span className="small muted">
+            {t ? `신뢰도 ${Math.round(t.confidence * 100)}%` : '박을 찾지 못했어요(너무 짧거나 박이 없는 곡)'}
+            {others.length ? ` · 다른 후보 ${others.slice(0, 2).join(', ')}` : ''}
+          </span>
+        </div>
+        <div className="au-stat">
+          <span className="muted small">키</span>
+          <b className="au-key">
+            {k ? (
+              <>
+                <KeyChip camelot={k.camelot} /> {k.name}
+              </>
+            ) : (
+              '–'
+            )}
+          </b>
+          <span className="small muted">
+            {k
+              ? `신뢰도 ${Math.round(k.confidence * 100)}%${k.confidence < 0.3 && k.second ? ` · ${k.second}일 수도` : ''}${
+                  Math.abs(k.tuningCents) >= 15 ? ` · 튜닝 ${k.tuningCents > 0 ? '+' : ''}${k.tuningCents}센트` : ''
+                }`
+              : '화성이 부족해서 키를 정하지 못했어요'}
+          </span>
+        </div>
+        {cmp && (
+          <div className="au-stat">
+            <span className="muted small">라이브러리와 비교</span>
+            <span className={`small au-cmp ${cmp.bpm}`}>
+              BPM {cmp.libBpm ? cmp.libBpm.toFixed(2) : '–'} · {BPM_TEXT[cmp.bpm]}
+            </span>
+            <span className={`small au-cmp ${cmp.key}`}>
+              키 {cmp.libKey ?? '–'} · {KEY_TEXT[cmp.key]}
+            </span>
+          </div>
+        )}
+      </div>
+      <Wave r={r} />
+      {t && <Wave r={r} zoomBars={16} />}
+    </div>
+  );
+}
+
+/** 3밴드 파형 + 비트그리드(곡 전체면 16마디마다, 확대면 박·마디마다) */
+function Wave({ r, zoomBars }: { r: AnalysisResult; zoomBars?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const w = r.waveform;
+  const t = r.tempo;
+  useEffect(() => {
+    const c = ref.current;
+    const ctx = c?.getContext('2d');
+    if (!c || !ctx) return;
+    const W = (c.width = Math.max(1, Math.round(c.clientWidth * (window.devicePixelRatio || 1))));
+    const H = (c.height = Math.max(1, Math.round(c.clientHeight * (window.devicePixelRatio || 1))));
+    ctx.clearRect(0, 0, W, H);
+    const total = w.cols * w.secPerCol;
+    const period = t ? 60 / t.bpm : 0;
+    const start = zoomBars && t ? Math.max(0, t.downbeatSec - period * 0.5) : 0;
+    const span = zoomBars && t ? zoomBars * 4 * period : total;
+    const colAt = (sec: number) => Math.floor(sec / w.secPerCol);
+    const mid = H / 2;
+    const draw = (arr: Uint8Array, color: string, scale: number) => {
+      ctx.fillStyle = color;
+      for (let x = 0; x < W; x++) {
+        const c0 = colAt(start + (x / W) * span);
+        const c1 = Math.max(c0, colAt(start + ((x + 1) / W) * span) - 1);
+        let v = 0;
+        for (let k = c0; k <= c1; k++) v = Math.max(v, arr[k] ?? 0);
+        const h = (v / 255) * mid * scale;
+        ctx.fillRect(x, mid - h, 1, h * 2);
+      }
+    };
+    draw(w.low, 'rgba(60,120,255,0.9)', 1);
+    draw(w.mid, 'rgba(255,150,60,0.85)', 0.85);
+    draw(w.high, 'rgba(255,255,255,0.75)', 0.6);
+    if (t) {
+      const step = zoomBars ? 1 : 64; // 확대: 모든 박, 전체: 16마디마다
+      for (let j = Math.ceil((start - t.downbeatSec) / period / step) * step; ; j += step) {
+        const sec = t.downbeatSec + j * period;
+        if (sec > start + span) break;
+        if (sec < start) continue;
+        const x = ((sec - start) / span) * W;
+        const bar = ((j % 4) + 4) % 4 === 0;
+        ctx.fillStyle = bar ? 'rgba(255,90,60,0.95)' : 'rgba(255,255,255,0.28)';
+        ctx.fillRect(Math.round(x), 0, bar ? 2 : 1, H);
+      }
+    }
+  }, [w, t, zoomBars]);
+  return (
+    <div className="au-wave-wrap">
+      <span className="muted small">
+        {zoomBars ? `앞 ${zoomBars}마디 확대 · 빨강 = 마디 첫 박, 흰 선 = 박` : '곡 전체 · 파랑 저음 / 주황 중음 / 흰색 고음 · 빨간 선 = 16마디마다'}
+      </span>
+      <canvas ref={ref} className={`au-wave${zoomBars ? ' zoom' : ''}`} aria-label={zoomBars ? '앞부분 파형과 박' : '전체 파형'} />
+    </div>
+  );
+}
+
+/** 라이브러리와 연결된 곡의 빈 BPM·키·비트그리드를 채워 내보내기 */
+function FillExport({
+  items,
+  library,
+  findTrack,
+}: {
+  items: AudioItem[];
+  library: ParsedLibrary;
+  findTrack: (name: string, dur?: number) => Track | undefined;
+}) {
+  const fills = useMemo(() => {
+    const out: { track: Track; filled: string[] }[] = [];
+    for (const x of items) {
+      const t = findTrack(x.file.name, x.result!.durationSec);
+      if (!t) continue;
+      const f = fillFromAnalysis(t, x.result!);
+      if (f.filled.length) out.push(f);
+    }
+    return out;
+  }, [items, findTrack]);
+  if (!fills.length) return null;
+  const job = (): ExportJob => ({
+    baseName: '오디오 분석 · 빈 칸 채움',
+    playlists: [{ name: '오디오 분석 · BPM·키 채움', trackIds: fills.map((f) => f.track.id) }],
+    tracks: new Map(fills.map((f) => [f.track.id, f.track])),
+    sourcePlatform: library.platform,
+    folder: 'Crate reader',
+  });
+  return (
+    <ExportButtons
+      job={job}
+      platform={library.platform}
+      formats={['rekordbox', 'traktor']}
+      label={`라이브러리 곡 ${fills.length}개의 빈 BPM·키·그리드를 채워서`}
+    />
   );
 }
