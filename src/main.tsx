@@ -6,6 +6,7 @@ import './keywheel.css';
 import './gig.css';
 import './set.css';
 import './match.css';
+import './crates.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

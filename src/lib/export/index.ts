@@ -11,6 +11,8 @@ import type { Cue, CueType, Platform, Track } from '../library/types';
 export interface ExportPlaylist {
   name: string;
   trackIds: string[];
+  /** 이 플레이리스트를 넣을 하위 폴더(opts.folder 아래). 예: ['장르'] */
+  path?: string[];
 }
 
 export interface ExportResult {
@@ -187,13 +189,12 @@ export function toRekordboxXml(
       }
       keys.push(`<TRACK Key="${n}"/>`);
     }
-    return `<NODE Name="${xmlAttr(pl.name)}" Type="1" KeyType="0" Entries="${keys.length}">${keys.join('')}</NODE>`;
+    return { path: pl.path ?? [], xml: `<NODE Name="${xmlAttr(pl.name)}" Type="1" KeyType="0" Entries="${keys.length}">${keys.join('')}</NODE>` };
   });
 
-  const inner = opts.folder
-    ? `<NODE Type="0" Name="${xmlAttr(opts.folder)}" Count="${nodes.length}">\n${nodes.join('\n')}\n</NODE>`
-    : nodes.join('\n');
-  const rootCount = opts.folder ? 1 : nodes.length;
+  const top = renderTree(nodes, 0);
+  const inner = opts.folder ? folderXml(opts.folder, top) : top.join('\n');
+  const rootCount = opts.folder ? 1 : top.length;
 
   const text = `<?xml version="1.0" encoding="UTF-8"?>
 <DJ_PLAYLISTS Version="1.0.0">
@@ -209,6 +210,29 @@ ${inner}
 </DJ_PLAYLISTS>
 `;
   return { text, written: num.size, skippedNoLocation: skipped };
+}
+
+const folderXml = (name: string, children: string[]) =>
+  `<NODE Type="0" Name="${xmlAttr(name)}" Count="${children.length}">\n${children.join('\n')}\n</NODE>`;
+
+/** 같은 경로끼리 폴더로 묶는다(처음 나온 순서 유지) */
+function renderTree(nodes: { path: string[]; xml: string }[], depth: number): string[] {
+  const out: ({ xml: string } | { folder: string })[] = [];
+  const folders = new Map<string, { path: string[]; xml: string }[]>();
+  for (const n of nodes) {
+    if (n.path.length <= depth) {
+      out.push({ xml: n.xml });
+      continue;
+    }
+    const name = n.path[depth];
+    let list = folders.get(name);
+    if (!list) {
+      folders.set(name, (list = []));
+      out.push({ folder: name });
+    }
+    list.push(n);
+  }
+  return out.map((o) => ('xml' in o ? o.xml : folderXml(o.folder, renderTree(folders.get(o.folder)!, depth + 1))));
 }
 
 // ---------- 내려받기 ----------

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConvertView } from './components/ConvertView';
+import { CratesView } from './components/CratesView';
 import { DropZone } from './components/DropZone';
 import { GigCheckView } from './components/GigCheckView';
 import { KeyWheelView } from './components/KeyWheelView';
@@ -25,7 +26,7 @@ type LibState =
       savedAt?: string;
     };
 
-type Route = 'library' | 'keys' | 'gig' | 'set' | 'match' | 'convert';
+type Route = 'library' | 'keys' | 'gig' | 'set' | 'crates' | 'match' | 'convert';
 
 function routeFromHash(): Route {
   if (location.hash.startsWith('#/convert')) return 'convert';
@@ -33,6 +34,7 @@ function routeFromHash(): Route {
   if (location.hash.startsWith('#/gig')) return 'gig';
   if (location.hash.startsWith('#/set')) return 'set';
   if (location.hash.startsWith('#/match')) return 'match';
+  if (location.hash.startsWith('#/crates')) return 'crates';
   return 'library';
 }
 
@@ -147,6 +149,13 @@ export default function App() {
   const toggleFixed = useCallback((k: string) => updateFixed((s) => (s.has(k) ? s.delete(k) : s.add(k))), [updateFixed]);
   const clearFixed = useCallback((keys: string[]) => updateFixed((s) => keys.forEach((k) => s.delete(k))), [updateFixed]);
 
+  // 좁은 화면에서는 탭 줄이 옆으로 스크롤되므로 현재 탭이 보이게 한다
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>('.tabs a.on');
+    const bar = el?.parentElement;
+    if (el && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = el.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2;
+  }, [route]);
+
   return (
     <div className="app">
       <header className="top">
@@ -167,6 +176,9 @@ export default function App() {
           <a href="#/set" className={route === 'set' ? 'on' : ''}>
             Set builder
           </a>
+          <a href="#/crates" className={route === 'crates' ? 'on' : ''}>
+            크레이트
+          </a>
           <a href="#/match" className={route === 'match' ? 'on' : ''}>
             목록 매칭
           </a>
@@ -181,6 +193,8 @@ export default function App() {
         <ConvertView library={library} />
       ) : route === 'keys' ? (
         <KeyWheelView library={library} onLoadSample={onSample} />
+      ) : route === 'crates' ? (
+        <CratesView library={library} onLoadSample={onSample} />
       ) : route === 'match' ? (
         <MatchView library={library} onLoadSample={onSample} />
       ) : route === 'set' ? (

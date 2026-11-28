@@ -100,3 +100,13 @@ export async function loadFixed(): Promise<string[]> {
 export async function saveFixed(keys: string[]): Promise<boolean> {
   return put('gig-fixed', keys);
 }
+
+/** 스마트 크레이트 정의(규칙만). 라이브러리를 바꿔도 남는다. */
+export async function loadCrates<T>(): Promise<T[]> {
+  const v = await get<T[]>('crates');
+  return Array.isArray(v) ? v : [];
+}
+
+export async function saveCrates<T>(defs: T[]): Promise<boolean> {
+  return put('crates', defs);
+}
