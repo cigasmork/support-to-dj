@@ -1,0 +1,276 @@
+import { useMemo, useState } from 'react';
+import { computeSummary } from '../lib/library/summary';
+import { parseCamelot } from '../lib/library/keys';
+import { KeyChip } from './KeyChip';
+import { PLATFORM_LABEL, type ParsedLibrary, type Track } from '../lib/library/types';
+
+type SortKey = 'title' | 'artist' | 'bpm' | 'camelot' | 'durationSec' | 'bitrateKbps' | 'genre' | 'playCount' | 'dateAdded' | 'cues';
+
+const COLS: { key: SortKey; label: string; num?: boolean }[] = [
+  { key: 'title', label: '제목' },
+  { key: 'artist', label: '아티스트' },
+  { key: 'bpm', label: 'BPM', num: true },
+  { key: 'camelot', label: '키' },
+  { key: 'durationSec', label: '길이', num: true },
+  { key: 'bitrateKbps', label: '비트레이트', num: true },
+  { key: 'genre', label: '장르' },
+  { key: 'playCount', label: '재생', num: true },
+  { key: 'dateAdded', label: '추가일' },
+  { key: 'cues', label: '핫큐', num: true },
+];
+
+const ROW_LIMIT = 400;
+
+function fmtDur(sec?: number): string {
+  if (!sec) return '';
+  const s = Math.round(sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function fmtHours(sec: number): string {
+  const h = sec / 3600;
+  return h >= 10 ? `${Math.round(h)}시간` : `${h.toFixed(1)}시간`;
+}
+
+const hotCount = (t: Track) => t.cues.filter((c) => c.hotcue !== null).length;
+
+function sortValue(t: Track, k: SortKey): string | number | undefined {
+  if (k === 'cues') return hotCount(t);
+  if (k === 'camelot') {
+    const p = parseCamelot(t.camelot);
+    return p ? p.number * 2 + (p.minor ? 0 : 1) : undefined;
+  }
+  return t[k];
+}
+
+export function LibraryView({
+  library,
+  fileNames,
+  ms,
+  savedAt,
+  stored,
+  onReset,
+  onForget,
+}: {
+  library: ParsedLibrary;
+  fileNames: string[];
+  ms: number;
+  /** 저장소에서 불러왔으면 저장한 시각 */
+  savedAt?: string;
+  /** 이 브라우저에 저장돼 있는지 */
+  stored: boolean;
+  onReset: () => void;
+  onForget: () => void;
+}) {
+  const summary = useMemo(() => computeSummary(library), [library]);
+  const [query, setQuery] = useState('');
+  const [playlistId, setPlaylistId] = useState<string | null>(null);
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'dateAdded', dir: -1 });
+
+  const byId = useMemo(() => new Map(library.tracks.map((t) => [t.id, t])), [library]);
+  const playlist = library.playlists.find((p) => p.id === playlistId);
+
+  const rows = useMemo(() => {
+    let list = playlist ? playlist.trackIds.map((id) => byId.get(id)).filter((t): t is Track => !!t) : library.tracks;
+    const q = query.trim().toLowerCase();
+    if (q) {
+      list = list.filter((t) =>
+        [t.title, t.artist, t.genre, t.label, t.camelot, t.bpm?.toFixed(0)].some((v) => v && String(v).toLowerCase().includes(q)),
+      );
+    }
+    if (!playlist || query) {
+      list = [...list].sort((a, b) => {
+        const va = sortValue(a, sort.key);
+        const vb = sortValue(b, sort.key);
+        if (va === undefined && vb === undefined) return 0;
+        if (va === undefined) return 1;
+        if (vb === undefined) return -1;
+        return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * sort.dir;
+      });
+    }
+    return list;
+  }, [library, playlist, byId, query, sort]);
+
+  const download = () => {
+    const blob = new Blob([JSON.stringify(library, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `library-${library.platform}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
+  const pct = (n: number) => (summary.trackCount ? Math.round((n / summary.trackCount) * 100) : 0);
+  const skippedTotal = Object.values(library.skipped).reduce((a, b) => a + b, 0);
+  const maxKey = Math.max(1, ...summary.keys.map((k) => k.count));
+
+  return (
+    <main className="lib">
+      <section className="lib-head">
+        <div>
+          <span className="eyebrow">
+            {PLATFORM_LABEL[library.platform]}
+            {library.appVersion ? ` · ${library.appVersion}` : ''} · {ms}ms
+          </span>
+          <h1>{summary.trackCount.toLocaleString()}곡</h1>
+          <p className="muted small">
+            {fileNames.join(', ')}
+            {stored && ` · 이 브라우저에 저장됨${savedAt ? ` (${new Date(savedAt).toLocaleString()})` : ''}`}
+          </p>
+        </div>
+        <div className="lib-actions">
+          <button className="ghost" onClick={download}>
+            JSON으로 저장
+          </button>
+          <a className="ghost" href="#/gig">
+            Gig check →
+          </a>
+          <button className="ghost" onClick={onReset}>
+            다른 파일
+          </button>
+          <button className="ghost" onClick={onForget} title="이 브라우저에 저장된 라이브러리와 Gig check 표시를 지웁니다">
+            라이브러리 지우기
+          </button>
+        </div>
+      </section>
+
+      <section className="stats">
+        <Stat label="BPM 있음" value={`${pct(summary.withBpm)}%`} sub={summary.bpmMedian ? `중앙값 ${Math.round(summary.bpmMedian)}` : undefined} />
+        <Stat label="키 있음" value={`${pct(summary.withKey)}%`} sub={`${summary.trackCount - summary.withKey}곡 없음`} />
+        <Stat label="핫큐 있는 곡" value={`${pct(summary.withHotCues)}%`} sub={`핫큐 ${summary.hotCueCount.toLocaleString()}개`} />
+        <Stat label="320 미만 손실 압축" value={summary.lowBitrate.toLocaleString()} sub="곡" warn={summary.lowBitrate > 0} />
+        <Stat label="플레이리스트" value={summary.playlistCount.toLocaleString()} />
+        <Stat label="총 길이" value={fmtHours(summary.totalDurationSec)} sub={summary.firstAdded ? `${summary.firstAdded.slice(0, 4)}년부터` : undefined} />
+      </section>
+
+      {(library.warnings.length > 0 || skippedTotal > 0) && (
+        <section className="notes">
+          {skippedTotal > 0 && (
+            <p>
+              건너뜀: {library.skipped.tooShort ? `짧은 파일 ${library.skipped.tooShort} ` : ''}
+              {library.skipped.builtIn ? `내장 샘플/데모 ${library.skipped.builtIn} ` : ''}
+              {library.skipped.nonMusic ? `음악 아님 ${library.skipped.nonMusic} ` : ''}
+              {library.skipped.notLocal ? `로컬 파일 없음 ${library.skipped.notLocal}` : ''}
+            </p>
+          )}
+          {library.warnings.map((w) => (
+            <p key={w}>{w}</p>
+          ))}
+        </section>
+      )}
+
+      <section className="dist">
+        <div>
+          <h2>키 분포</h2>
+          <div className="keybars">
+            {summary.keys.map((k) => (
+              <div key={k.camelot} className="keybar">
+                <KeyChip camelot={k.camelot} />
+                <span className="bar" style={{ width: `${(k.count / maxKey) * 100}%` }} />
+                <span className="muted small">{k.count}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div>
+          <h2>장르</h2>
+          <ol className="genres">
+            {summary.genres.map((g) => (
+              <li key={g.name}>
+                <span>{g.name}</span>
+                <span className="muted">{g.count}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="browser">
+        <aside className="playlists">
+          <button className={!playlist ? 'on' : ''} onClick={() => setPlaylistId(null)}>
+            전체 컬렉션 <span className="muted">{library.tracks.length}</span>
+          </button>
+          {library.playlists.map((p) => (
+            <button key={p.id} className={p.id === playlistId ? 'on' : ''} onClick={() => setPlaylistId(p.id)}>
+              {p.path.length > 0 && <span className="muted">{p.path.join(' / ')} / </span>}
+              {p.name} <span className="muted">{p.trackIds.length}</span>
+            </button>
+          ))}
+        </aside>
+
+        <div className="tracks">
+          <input
+            className="search"
+            placeholder="제목, 아티스트, 장르, 키(8A), BPM으로 찾기"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  {COLS.map((c) => (
+                    <th
+                      key={c.key}
+                      className={c.num ? 'num' : ''}
+                      onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key ? (-s.dir as 1 | -1) : c.num ? -1 : 1 }))}
+                    >
+                      {c.label}
+                      {sort.key === c.key && (!playlist || query) ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, ROW_LIMIT).map((t, i) => (
+                  <tr key={`${t.id}-${i}`}>
+                    <td className="title" title={t.location}>
+                      {t.title}
+                      {t.mix && t.mix !== 'Original Mix' ? <span className="muted"> ({t.mix})</span> : null}
+                    </td>
+                    <td>{t.artist}</td>
+                    <td className="num">{t.bpm ? t.bpm.toFixed(t.bpm % 1 ? 1 : 0) : ''}</td>
+                    <td>
+                      {t.camelot ? (
+                        <a
+                          className="key-link"
+                          href={`#/keys?${new URLSearchParams({ k: t.camelot, t: t.id, ...(t.bpm ? { bpm: String(Math.round(t.bpm * 10) / 10) } : {}) })}`}
+                          title="Key wheel에서 이 곡 다음에 섞을 곡 보기"
+                        >
+                          <KeyChip camelot={t.camelot} />
+                        </a>
+                      ) : (
+                        <KeyChip camelot={t.camelot} />
+                      )}
+                    </td>
+                    <td className="num">{fmtDur(t.durationSec)}</td>
+                    <td className={`num${t.bitrateKbps && t.bitrateKbps < 315 && t.fileType === 'mp3' ? ' warn' : ''}`}>
+                      {t.bitrateKbps ?? ''}
+                    </td>
+                    <td className="muted">{t.genre}</td>
+                    <td className="num">{t.playCount ?? ''}</td>
+                    <td className="muted">{t.dateAdded}</td>
+                    <td className="num">{hotCount(t) || ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted small">
+            {rows.length > ROW_LIMIT ? `${rows.length.toLocaleString()}곡 중 ${ROW_LIMIT}곡만 표시` : `${rows.length.toLocaleString()}곡`}
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function Stat({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
+  return (
+    <div className={`stat${warn ? ' warn' : ''}`}>
+      <span className="stat-label">{label}</span>
+      <span className="stat-value">{value}</span>
+      {sub && <span className="stat-sub">{sub}</span>}
+    </div>
+  );
+}

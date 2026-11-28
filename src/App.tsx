@@ -1,0 +1,254 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ConvertView } from './components/ConvertView';
+import { DropZone } from './components/DropZone';
+import { GigCheckView } from './components/GigCheckView';
+import { KeyWheelView } from './components/KeyWheelView';
+import { LibraryView } from './components/LibraryView';
+import { MatchView } from './components/MatchView';
+import { SetBuilderView } from './components/SetBuilderView';
+import { parseInWorker } from './lib/library/client';
+import { sampleRekordboxXml } from './lib/library/sample';
+import type { ParsedLibrary } from './lib/library/types';
+import { clearLibrary, loadFixed, loadLibrary, saveFixed, saveLibrary } from './lib/store/db';
+
+type LibState =
+  | { status: 'idle' }
+  | { status: 'parsing'; names: string[] }
+  | { status: 'error'; message: string }
+  | {
+      status: 'done';
+      library: ParsedLibrary;
+      names: string[];
+      ms: number;
+      /** 이 브라우저에 저장된 라이브러리인지(예시 라이브러리는 저장하지 않는다) */
+      stored: boolean;
+      savedAt?: string;
+    };
+
+type Route = 'library' | 'keys' | 'gig' | 'set' | 'match' | 'convert';
+
+function routeFromHash(): Route {
+  if (location.hash.startsWith('#/convert')) return 'convert';
+  if (location.hash.startsWith('#/keys')) return 'keys';
+  if (location.hash.startsWith('#/gig')) return 'gig';
+  if (location.hash.startsWith('#/set')) return 'set';
+  if (location.hash.startsWith('#/match')) return 'match';
+  return 'library';
+}
+
+type Saved = { names: string[]; count: number } | undefined;
+
+export default function App() {
+  const [route, setRoute] = useState<Route>(routeFromHash);
+  const [state, setState] = useState<LibState>({ status: 'idle' });
+  // 이 브라우저에 저장된 라이브러리(다른 파일을 고르는 동안 다시 열 수 있게)
+  const [saved, setSaved] = useState<Saved>();
+  const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
+
+  // 새로고침해도 마지막 라이브러리가 남도록 저장소에서 불러온다(#sample이면 예시가 우선)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const lib = await loadLibrary();
+      if (!alive || !lib) return;
+      setSaved({ names: lib.names, count: lib.library.tracks.length });
+      if (location.hash === '#sample') return;
+      const f = await loadFixed();
+      if (!alive) return;
+      setFixed(new Set(f));
+      setState((s) => (s.status === 'idle' ? { status: 'done', library: lib.library, names: lib.names, ms: lib.ms, stored: true, savedAt: lib.savedAt } : s));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const on = () => setRoute(routeFromHash());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+
+  const run = useCallback(async (inputs: { name: string; buffer: ArrayBuffer }[], persist = true) => {
+    const names = inputs.map((f) => f.name);
+    setState({ status: 'parsing', names });
+    try {
+      const { library, ms } = await parseInWorker(inputs);
+      setFixed(new Set());
+      const stored = persist && (await saveLibrary({ library, names, ms }));
+      if (stored) setSaved({ names, count: library.tracks.length });
+      setState({ status: 'done', library, names, ms, stored });
+    } catch (e) {
+      setState({ status: 'error', message: e instanceof Error ? e.message : String(e) });
+    }
+  }, []);
+
+  const onFiles = useCallback(
+    async (files: File[]) => {
+      if (!files.length) return;
+      run(await Promise.all(files.map(async (f) => ({ name: f.name, buffer: await f.arrayBuffer() }))));
+    },
+    [run],
+  );
+
+  const onSample = useCallback(() => {
+    const bytes = new TextEncoder().encode(sampleRekordboxXml());
+    run([{ name: '예시 라이브러리 (Rekordbox)', buffer: bytes.buffer as ArrayBuffer }], false);
+  }, [run]);
+
+  // 주소가 #sample 이면 바로 예시 라이브러리를 띄운다(데모·확인용).
+  useEffect(() => {
+    if (location.hash === '#sample') onSample();
+  }, [onSample]);
+
+  // 라이브러리 화면에서는 어디에 떨어뜨려도 받는다(변환 화면은 자기 처리기가 있다).
+  useEffect(() => {
+    if (route !== 'library') return;
+    const over = (e: DragEvent) => e.preventDefault();
+    const drop = (e: DragEvent) => {
+      e.preventDefault();
+      onFiles([...(e.dataTransfer?.files ?? [])]);
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+    };
+  }, [onFiles, route]);
+
+  const library = state.status === 'done' ? state.library : undefined;
+
+  const reopenSaved = useCallback(async () => {
+    const lib = await loadLibrary();
+    if (!lib) return setSaved(undefined);
+    setFixed(new Set(await loadFixed()));
+    setState({ status: 'done', library: lib.library, names: lib.names, ms: lib.ms, stored: true, savedAt: lib.savedAt });
+  }, []);
+
+  const forget = useCallback(async () => {
+    await clearLibrary();
+    setSaved(undefined);
+    setFixed(new Set());
+    setState({ status: 'idle' });
+  }, []);
+
+  // 저장된 라이브러리를 보고 있을 때만 "고쳤음" 표시를 저장한다(예시 라이브러리는 화면에서만)
+  const storedRef = useRef(false);
+  storedRef.current = state.status === 'done' && state.stored;
+  const updateFixed = useCallback((fn: (s: Set<string>) => void) => {
+    setFixed((prev) => {
+      const next = new Set(prev);
+      fn(next);
+      if (storedRef.current) saveFixed([...next]);
+      return next;
+    });
+  }, []);
+  const toggleFixed = useCallback((k: string) => updateFixed((s) => (s.has(k) ? s.delete(k) : s.add(k))), [updateFixed]);
+  const clearFixed = useCallback((keys: string[]) => updateFixed((s) => keys.forEach((k) => s.delete(k))), [updateFixed]);
+
+  return (
+    <div className="app">
+      <header className="top">
+        <a className="brand" href="#/library">
+          <span className="brand-dot" aria-hidden />
+          crate reader
+        </a>
+        <nav className="tabs">
+          <a href="#/library" className={route === 'library' ? 'on' : ''}>
+            라이브러리{library ? ` · ${library.tracks.length.toLocaleString()}곡` : ''}
+          </a>
+          <a href="#/keys" className={route === 'keys' ? 'on' : ''}>
+            Key wheel
+          </a>
+          <a href="#/gig" className={route === 'gig' ? 'on' : ''}>
+            Gig check
+          </a>
+          <a href="#/set" className={route === 'set' ? 'on' : ''}>
+            Set builder
+          </a>
+          <a href="#/match" className={route === 'match' ? 'on' : ''}>
+            목록 매칭
+          </a>
+          <a href="#/convert" className={route === 'convert' ? 'on' : ''}>
+            WAV → FLAC
+          </a>
+        </nav>
+        <span className="top-note">파일은 이 브라우저 안에서만 처리합니다 · 업로드 없음</span>
+      </header>
+
+      {route === 'convert' ? (
+        <ConvertView library={library} />
+      ) : route === 'keys' ? (
+        <KeyWheelView library={library} onLoadSample={onSample} />
+      ) : route === 'match' ? (
+        <MatchView library={library} onLoadSample={onSample} />
+      ) : route === 'set' ? (
+        <SetBuilderView library={library} onLoadSample={onSample} />
+      ) : route === 'gig' ? (
+        <GigCheckView library={library} onLoadSample={onSample} fixed={fixed} onToggleFixed={toggleFixed} onClearFixed={clearFixed} />
+      ) : state.status === 'done' ? (
+        <LibraryView
+          library={state.library}
+          fileNames={state.names}
+          ms={state.ms}
+          savedAt={state.savedAt}
+          stored={state.stored}
+          onReset={() => setState({ status: 'idle' })}
+          onForget={forget}
+        />
+      ) : (
+        <main className="intro">
+          <h1>DJ 라이브러리를 넣어 보세요</h1>
+          <p className="lede">
+            Rekordbox · Traktor · VirtualDJ · Serato · Apple Music 라이브러리 파일에서 BPM, 키, 큐 포인트, 플레이리스트를 한 번에 읽습니다.
+          </p>
+          <DropZone onFiles={onFiles} busy={state.status === 'parsing'} />
+          {state.status === 'parsing' && <p className="status">읽는 중… {state.names.join(', ')}</p>}
+          {state.status === 'error' && (
+            <p className="status error" role="alert">
+              {state.message}
+            </p>
+          )}
+          {saved && state.status !== 'parsing' && (
+            <div className="saved-row">
+              <button className="ghost" onClick={reopenSaved}>
+                저장된 라이브러리 다시 열기 · {saved.count.toLocaleString()}곡 ({saved.names.join(', ')})
+              </button>
+              <button className="link" onClick={forget}>
+                지우기
+              </button>
+            </div>
+          )}
+          <button className="ghost" onClick={onSample} disabled={state.status === 'parsing'}>
+            파일이 없으면 예시 라이브러리로 보기 →
+          </button>
+          <ExportGuide />
+        </main>
+      )}
+    </div>
+  );
+}
+
+function ExportGuide() {
+  const rows: [string, string][] = [
+    ['Rekordbox', 'File › Export Collection in xml format → 저장한 .xml 파일'],
+    ['Traktor', 'Track Collection 우클릭 › Export the Collection → collection.nml'],
+    ['VirtualDJ', '문서/VirtualDJ 폴더의 database.xml'],
+    ['Serato', '음악/_Serato_ 폴더의 "database V2" (크레이트 Subcrates/*.crate 를 같이 넣으면 플레이리스트도 읽음)'],
+    ['Apple Music', '파일 › 보관함 › 보관함 내보내기 → Library.xml'],
+  ];
+  return (
+    <section className="guide">
+      <h2>라이브러리 파일 꺼내는 법</h2>
+      <dl>
+        {rows.map(([app, how]) => (
+          <div key={app}>
+            <dt>{app}</dt>
+            <dd>{how}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}

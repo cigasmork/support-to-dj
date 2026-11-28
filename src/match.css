@@ -1,0 +1,201 @@
+/* 목록 매칭 */
+.match {
+  padding-bottom: 48px;
+}
+.match-input {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.match-input textarea {
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  resize: vertical;
+  min-height: 150px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.match-input textarea:focus,
+.match-name input:focus {
+  outline: none;
+  border-color: var(--acc);
+}
+.match-input-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.match-summary {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.match-chip {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.match-chip b {
+  margin-left: 4px;
+}
+.match-chip.on {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+.match-chip.st-exact b,
+.match-badge.st-exact {
+  color: var(--ok);
+}
+.match-chip.st-version b,
+.match-chip.st-likely b,
+.match-badge.st-version,
+.match-badge.st-likely {
+  color: var(--warn);
+}
+.match-chip.st-missing b,
+.match-badge.st-missing {
+  color: var(--bad);
+}
+.match-chip.st-unknown b,
+.match-badge.st-unknown {
+  color: var(--mute);
+}
+
+.match-export {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.match-export p {
+  margin: 0;
+}
+.match-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.match-name input {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 10px;
+  min-width: 0;
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+
+.match-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.match-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.match-q {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.match-line {
+  width: 26px;
+  flex: none;
+  text-align: right;
+}
+.match-badge {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid currentColor;
+}
+.match-raw {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.match-a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.match-a .tline {
+  padding: 2px 0;
+}
+.match-row:not(.in) .match-a .tline {
+  opacity: 0.6;
+}
+.match-none {
+  margin: 0;
+  padding: 8px 0;
+}
+.match-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.match-tools:empty {
+  display: none;
+}
+.match-tools select {
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.match-score {
+  width: 26px;
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .match-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+    padding: 10px 0;
+  }
+  .match-line,
+  .match-score {
+    display: none;
+  }
+}
