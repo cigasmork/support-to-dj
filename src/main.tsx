@@ -8,6 +8,7 @@ import './set.css';
 import './match.css';
 import './crates.css';
 import './tidy.css';
+import './audio.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

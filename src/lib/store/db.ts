@@ -110,3 +110,12 @@ export async function loadCrates<T>(): Promise<T[]> {
 export async function saveCrates<T>(defs: T[]): Promise<boolean> {
   return put('crates', defs);
 }
+
+/** 오디오 분석 결과(파일 지문 → 결과). 라이브러리를 바꿔도 남는다. */
+export async function loadAnalysis<T>(key: string): Promise<T | undefined> {
+  return get<T>(`analysis:${key}`);
+}
+
+export async function saveAnalysis(key: string, result: unknown): Promise<boolean> {
+  return put(`analysis:${key}`, result);
+}

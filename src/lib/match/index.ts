@@ -246,12 +246,24 @@ function dice<T>(a: Set<T>, b: Set<T>): number {
   return (2 * n) / (a.size + b.size);
 }
 
+// 같은 문자열의 단어·3글자 집합은 한 번만 만든다(후보 수백 개 × 목록 수백 줄을 비교하므로)
+const setCache = new Map<string, { tok: Set<string>; tri: Set<string> }>();
+function sets(s: string) {
+  let v = setCache.get(s);
+  if (!v) {
+    if (setCache.size > 200000) setCache.clear();
+    v = { tok: new Set(s.split(' ')), tri: trigrams(s) };
+    setCache.set(s, v);
+  }
+  return v;
+}
+
 function textSim(a: string, b: string): number {
   if (!a || !b) return 0;
   if (a === b) return 1;
-  const tok = dice(new Set(a.split(' ')), new Set(b.split(' ')));
-  const tri = dice(trigrams(a), trigrams(b));
-  return Math.max(tok, tri * 0.97);
+  const A = sets(a);
+  const B = sets(b);
+  return Math.max(dice(A.tok, B.tok), dice(A.tri, B.tri) * 0.97);
 }
 
 /** 아티스트 목록끼리: 질의의 이름이 곡 쪽에 얼마나 있나 */
