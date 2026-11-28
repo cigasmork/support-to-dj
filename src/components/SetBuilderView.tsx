@@ -9,6 +9,7 @@ import { alternativesFor, type SetResult } from '../lib/set/build';
 import { useSetBuild } from '../lib/set/client';
 import { decodePoints, encodePoints, PRESET_ORDER, PRESETS, presetPoints, type CurvePoint, type PresetId } from '../lib/set/curve';
 import { describeTransition, TEMPO_LABEL } from '../lib/set/transition';
+import { setTimeline, transitionCues } from '../lib/set/cues';
 import type { WireOptions } from '../lib/set/worker';
 import { EmptyLibrary } from './common';
 import { CurveEditor } from './CurveEditor';
@@ -93,6 +94,8 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
   const set = (patch: Partial<SbState>) => setS((prev) => ({ ...prev, ...patch }));
   const [altFor, setAltFor] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  // 내보낼 때 곡 사이 전환 지점을 메모리 큐로 넣을지(Rekordbox·Traktor)
+  const [withCues, setWithCues] = useState(true);
   useEffect(() => writeHash(s), [s]);
 
   const tracks = library?.tracks;
@@ -126,6 +129,7 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
     : undefined;
   const build = useSetBuild(tracks, opts);
   const result: SetResult | undefined = build.status === 'done' ? build.result : build.status === 'building' ? build.previous : undefined;
+  const cuePlan = useMemo(() => transitionCues((result?.slots ?? []).map((x) => x.track)), [result]);
 
   if (!library || !tracks) {
     return (
@@ -170,11 +174,15 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
   const exportJob = (): ExportJob => ({
     baseName: setName,
     playlists: [{ name: setName, trackIds: slots.map((x) => x.track.id) }],
-    tracks: byId,
+    tracks: withCues ? new Map([...byId, ...cuePlan.tracks]) : byId,
     sourcePlatform: library.platform,
     folder: 'Set builder',
   });
-  const starts = slots.reduce<number[]>((acc, _x, i) => [...acc, i === 0 ? 0 : acc[i - 1] + (slots[i - 1].track.durationSec ?? result!.avgTrackSec) * 0.65], []);
+  const starts = setTimeline(
+    slots.map((x) => x.track),
+    cuePlan.plans,
+    result?.avgTrackSec ?? 360,
+  );
   const copyList = async () => {
     const text = slots
       .map((x, i) => `${String(i + 1).padStart(2, '0')}. ${fmtTime(starts[i])}  ${x.track.artist ? `${x.track.artist} – ` : ''}${x.track.title}  [${x.track.camelot} · ${fmtBpm(x.track.bpm!)}]`)
@@ -345,6 +353,14 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
           </button>
         </div>
         <ExportButtons job={exportJob} platform={library.platform} disabled={!slots.length} label="내보내기:" />
+        <label className="sb-cues small">
+          <input type="checkbox" checked={withCues} onChange={(e) => setWithCues(e.target.checked)} /> 전환 큐 넣기
+          <span className="muted">
+            {' '}
+            · Rekordbox XML·Traktor NML에 곡 사이 아웃/인 지점을 메모리 큐("SB …")로 넣어요({cuePlan.added}개). 비트그리드로 계산한 8마디 단위 추정이라 DJ 앱에서 한 번
+            들어 보세요. 핫큐는 건드리지 않아요.
+          </span>
+        </label>
       </section>
 
       {(result?.warnings.length || s.excluded.length > 0) && (
@@ -365,6 +381,7 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
         {slots.map((sl, i) => {
           const t = sl.track;
           const tr = i > 0 ? describeTransition(slots[i - 1].track, t) : undefined;
+          const cp = i > 0 ? cuePlan.plans[i - 1] : undefined;
           const newSeg = i > 0 && sl.segment !== slots[i - 1].segment;
           return (
             <Fragment key={`${i}-${t.id}`}>
@@ -374,6 +391,13 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
                   <span className={`trans-tempo t-${tr.tempo}`}>{TEMPO_LABEL[tr.tempo]}</span>
                   <span className={`trans-key ${tr.move?.technique ?? ''}`}>{tr.keyText}</span>
                   <span className="trans-text muted">{tr.tempoText}</span>
+                  {cp && (
+                    <span className="trans-cue small">
+                      {cp.skipped
+                        ? `전환 큐 없음: ${cp.skipped}`
+                        : `앞 곡 ${fmtTime(cp.outSec!)}부터 ${cp.tempo === 'echo' ? '에코 아웃' : cp.tempo === 'ride' ? '8마디 루프' : `${cp.bars}마디 겹침`} → 다음 곡 ${fmtTime(cp.inSec!)}에 넣기`}
+                    </span>
+                  )}
                 </li>
               )}
               <li className={`set-row${sl.locked ? ' locked' : ''}`}>

@@ -19,6 +19,9 @@ import { genreFamily, type FamilyId } from '../genre/families';
 import type { Track } from '../library/types';
 import { curveAt, type CurvePoint } from './curve';
 
+/** 곡을 평균적으로 어디까지 트는지(셋 길이·곡 수·전환 큐 위치가 함께 쓴다) */
+export const PLAY_RATIO = 0.65;
+
 export interface BuildOptions {
   /** 셋 길이(분) */
   minutes: number;
@@ -141,7 +144,7 @@ export function buildSet(all: Track[], opts: BuildOptions): SetResult {
   const seed = opts.seed ?? 1;
   const bold = !!opts.bold;
   const width = Math.max(1, opts.beamWidth ?? 12);
-  const playRatio = opts.playRatio ?? 0.65;
+  const playRatio = opts.playRatio ?? PLAY_RATIO;
   const K = opts.candidatesPerSlot ?? 300;
   const energies = opts.energies ?? computeEnergies(all);
   const fams = opts.families ?? [];

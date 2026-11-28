@@ -425,3 +425,18 @@
     margin-left: 0;
   }
 }
+
+/* 전환 큐 */
+.sb-cues {
+  display: block;
+  line-height: 1.5;
+  margin-top: 2px;
+}
+.sb-cues input {
+  accent-color: var(--acc);
+  vertical-align: -2px;
+}
+.trans-cue {
+  color: var(--acc);
+  flex-basis: 100%;
+}

@@ -14,7 +14,7 @@
 | 4 | **태그·장르 정리** | Lexicon, beaTunes | 대소문자, 홍보 문구, 번호 접두어, 믹스명 분리, 깨진 글자, 장르 표기 통일(`lib/genre` 재사용) | **완료** ([09-tag-tidy.md](09-tag-tidy.md)) |
 | 5 | **오디오 기반 에너지 레벨** | Mixed In Key, Lexicon | 지금은 장르·BPM 추정. Set builder 품질을 좌우한다 | M5/M6에 포함 |
 | 6 | **다른 앱 형식으로 쓰기** | Lexicon, DJCU | Traktor NML·Serato·VirtualDJ 쓰기(지금은 Rekordbox XML만) | **완료** ([10-traktor-serato-export.md](10-traktor-serato-export.md)). Serato는 크레이트만 |
-| 7 | **전환 큐를 넣은 셋 내보내기** | DJ.Studio | Set builder의 믹스 지점을 핫큐로 넣어 Rekordbox XML로 | 대기 |
+| 7 | **전환 큐를 넣은 셋 내보내기** | DJ.Studio | Set builder의 믹스 지점을 핫큐로 넣어 Rekordbox XML로 | **완료** ([03-set-builder.md](03-set-builder.md) 추가 절) |
 
 ## 있으면 좋은 것 (중)
 - 믹스 궁합 점수 0–100과 사용자 규칙(Lexicon Mixable Tracks)
