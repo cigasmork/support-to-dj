@@ -10,6 +10,8 @@ const isolation = {
 };
 
 export default defineConfig({
+  // GitHub Pages는 /저장소이름/ 아래에 올라가서 워크플로가 BASE_PATH를 넘긴다(라우팅은 해시라 경로만 맞추면 된다)
+  base: process.env.BASE_PATH ?? '/',
   plugins: [react()],
   worker: { format: 'es' },
   server: { headers: isolation },
