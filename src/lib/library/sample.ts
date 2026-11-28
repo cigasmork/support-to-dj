@@ -37,6 +37,8 @@ interface Special {
   added?: string;
   cues?: number;
   noGrid?: boolean;
+  /** 비트그리드 첫 박 위치(초). 같은 곡이라도 파일마다(MP3 인코더 지연 등) 조금 다르다 */
+  gridStart?: number;
 }
 
 const SPECIALS: Special[] = [
@@ -60,6 +62,9 @@ const SPECIALS: Special[] = [
   { title: 'Gridless Tide', artist: 'Kaito Mori', genre: 'Minimal', bpm: 126, key: 'Bbm', secs: 377, noGrid: true, plays: 5 },
   // 10: 128kbps
   { title: 'Quiet Motion (Radio Rip)', artist: 'Odd Lantern', genre: 'Disco', bpm: 116, key: 'G', secs: 298, bitrate: 128, plays: 22 },
+  // 11~12: 같은 편집본 두 파일. 남길 WAV에는 큐가 없고, 지울 MP3에 핫큐 4개(시작점이 26ms 늦음) → 큐 옮기기 예시
+  { title: 'Neon Ferry', artist: 'Juna Park', genre: 'Tech House', bpm: 125, key: 'Am', secs: 388, ext: 'wav', plays: 2, added: '2025-02-10' },
+  { title: 'Neon Ferry', artist: 'Juna Park', genre: 'Tech House', bpm: 125, key: 'Am', secs: 388, plays: 19, cues: 4, rating: 204, gridStart: 0.146, added: '2023-06-01' },
 ];
 
 function esc(s: string): string {
@@ -113,9 +118,10 @@ export function sampleRekordboxXml(count = 160): string {
     const size = Math.round(s.secs * (s.sizeKbps ?? br) * 125);
     const bpm = s.bpm ? s.bpm.toFixed(2) : '0.00';
     const beat = s.bpm ? 60 / s.bpm : 0.5;
-    const grid = s.bpm && !s.noGrid ? `<TEMPO Inizio="0.120" Bpm="${bpm}" Metro="4/4" Battito="1"/>` : '';
+    const g0 = s.gridStart ?? 0.12;
+    const grid = s.bpm && !s.noGrid ? `<TEMPO Inizio="${g0.toFixed(3)}" Bpm="${bpm}" Metro="4/4" Battito="1"/>` : '';
     const cues = Array.from({ length: s.cues ?? 0 }, (_, n) =>
-      `<POSITION_MARK Name="" Type="0" Start="${(0.12 + n * 32 * 4 * beat).toFixed(3)}" Num="${n}" Red="40" Green="226" Blue="20"/>`,
+      `<POSITION_MARK Name="" Type="0" Start="${(g0 + n * 32 * 4 * beat).toFixed(3)}" Num="${n}" Red="40" Green="226" Blue="20"/>`,
     ).join('');
     const path = `file://localhost/Users/dj/Music/${encodeURIComponent(s.file ?? `${s.artist} - ${s.title}`)}.${ext}`;
     return (

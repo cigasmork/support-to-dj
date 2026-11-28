@@ -157,7 +157,7 @@ function isLossy(t: Track): boolean {
   return !!t.fileType && LOSSY.has(t.fileType) && !isLossless(t);
 }
 
-const hotCount = (t: Track) => t.cues.filter((c) => c.hotcue !== null).length;
+export const hotCount = (t: Track) => t.cues.filter((c) => c.hotcue !== null).length;
 const fmtBpm = (b: number) => (Math.round(b * 10) / 10).toString();
 
 // ---------- 1. 낮은 비트레이트 ----------

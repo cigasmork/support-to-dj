@@ -48,11 +48,11 @@ describe('예시 라이브러리와 요약', () => {
   it('예시 XML을 파싱하고 요약한다', () => {
     const lib = parseText('sample.xml', sampleRekordboxXml());
     // 160곡 + Gig check용으로 일부러 문제를 넣은 11곡(그중 1곡은 BPM 없음)
-    expect(lib.tracks).toHaveLength(171);
+    expect(lib.tracks).toHaveLength(173);
     expect(lib.playlists.map((p) => p.name)).toEqual(['Friday Warmup', 'Peak Time', 'New Arrivals']);
     const s = computeSummary(lib);
-    expect(s.trackCount).toBe(171);
-    expect(s.withBpm).toBe(170);
+    expect(s.trackCount).toBe(173);
+    expect(s.withBpm).toBe(172);
     expect(s.withKey).toBeGreaterThan(130);
     expect(s.withHotCues).toBeGreaterThan(80);
     expect(s.bpmMedian).toBeGreaterThan(110);
@@ -65,7 +65,7 @@ describe('예시 라이브러리와 요약', () => {
     const t0 = performance.now();
     const lib = parseText('big.xml', xml);
     const ms = performance.now() - t0;
-    expect(lib.tracks).toHaveLength(20011);
+    expect(lib.tracks).toHaveLength(20013);
     expect(ms).toBeLessThan(8000);
   });
 });

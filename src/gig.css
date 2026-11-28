@@ -340,3 +340,31 @@
     grid-column: 2 / 4;
   }
 }
+
+/* 중복: 큐·태그 합치기 */
+.gig-merge-box {
+  border: 1px solid var(--acc);
+  background: var(--acc-dim);
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gig-merge-box p {
+  margin: 0;
+  line-height: 1.55;
+}
+.tline > .gig-merge {
+  grid-column: 2 / -1;
+  margin: 0;
+  padding: 0 0 0 16px;
+  color: var(--ok);
+  line-height: 1.5;
+}
+.gig-merge li.warn {
+  color: var(--warn);
+}
+.gig-merge li.skip {
+  color: var(--mute);
+}

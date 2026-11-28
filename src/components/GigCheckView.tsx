@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { downloadText, safeFileName, toM3u8, toRekordboxXml } from '../lib/export';
 import { CHECK_ORDER, CHECKS, issueKey, median, runChecks, type CheckId, type Issue, type Severity } from '../lib/gig/checks';
 import { guideFor, storeLinks } from '../lib/gig/guides';
+import { describePlan, mergesToRekordboxXml, planMerge, type MergePlan } from '../lib/gig/merge';
 import { scoreReport, type CheckSummary } from '../lib/gig/score';
 import { PLATFORM_LABEL, type ParsedLibrary, type Track } from '../lib/library/types';
 import { EmptyLibrary, TrackLine } from './common';
@@ -155,6 +156,13 @@ export function GigCheckView({
   );
 }
 
+/** 목적격 조사(을/를)를 붙인다 */
+function withObj(word: string): string {
+  const c = word.charCodeAt(word.length - 1);
+  const batchim = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
+  return `${word}${batchim ? '을' : '를'}`;
+}
+
 function jump(e: React.MouseEvent, id: CheckId) {
   const el = document.getElementById(`gig-${id}`);
   if (!el) return;
@@ -214,6 +222,46 @@ function CheckCard({
     const ids = c.open.filter((i) => !isDup || !i.keep).map((i) => i.trackId);
     return [...new Set(ids)];
   }, [c, isDup]);
+
+  // 중복 묶음마다 지울 후보의 큐·태그를 남길 파일로 합치는 계획(고침 표시와 무관하게 묶음 전체로)
+  const plans = useMemo(() => {
+    if (!isDup) return new Map<string, MergePlan>();
+    const groups = new Map<string, Issue[]>();
+    for (const i of [...c.open, ...c.fixed]) (groups.get(i.group!) ?? groups.set(i.group!, []).get(i.group!)!).push(i);
+    const out = new Map<string, MergePlan>();
+    for (const [g, list] of groups) {
+      const keep = list.find((i) => i.keep);
+      if (!keep) continue;
+      const donors = list.filter((i) => !i.keep).map((i) => byId.get(i.trackId)!).filter(Boolean);
+      if (donors.length) out.set(g, planMerge(byId.get(keep.trackId)!, donors));
+    }
+    return out;
+  }, [c, byId, isDup]);
+  const mergeSum = useMemo(() => {
+    let groups = 0;
+    let hot = 0;
+    let mem = 0;
+    let tags = 0;
+    let otherEdit = 0;
+    for (const p of plans.values()) {
+      if (p.changed) groups++;
+      hot += p.cue?.hotcues ?? 0;
+      mem += p.cue?.memory ?? 0;
+      tags += p.tags.length;
+      if (p.skipped.some((x) => x.reason.includes('다른 편집본'))) otherEdit++;
+    }
+    return { groups, hot, mem, tags, otherEdit };
+  }, [plans]);
+
+  const exportMerged = () => {
+    const list = [...plans.values()];
+    const r = mergesToRekordboxXml(list, [...byId.values()], library.platform, scopeName);
+    if (!r.written) return setNote('파일 경로가 있는 곡이 없어서 내보낼 수 없어요.');
+    downloadText(`${safeFileName(`${scopeName} · 중복 정리`)}.xml`, r.text, 'application/xml');
+    setNote(
+      `${r.written}곡을 내보냈어요. Rekordbox › 환경설정 › 고급 › rekordbox xml에서 이 파일을 고른 뒤, 왼쪽 "rekordbox xml › Gig check"의 "남길 파일" 플레이리스트를 컬렉션으로 가져오세요. 큐가 들어간 걸 확인한 다음 "지울 후보"를 정리하면 됩니다.`,
+    );
+  };
 
   const exportName = `${scopeName} · ${isDup ? '중복 지울 후보' : meta.label}`;
   const doExport = (kind: 'm3u8' | 'xml') => {
@@ -277,6 +325,33 @@ function CheckCard({
             </label>
           )}
         </div>
+        {isDup && plans.size > 0 && (
+          <div className="gig-merge-box">
+            <span className="kw-label">큐·태그 합치기</span>
+            <p className="small">
+              {mergeSum.groups
+                ? <>
+                    {mergeSum.groups}묶음에서{' '}
+                    {withObj(
+                      [mergeSum.hot ? `핫큐 ${mergeSum.hot}개` : '', mergeSum.mem ? `메모리 큐 ${mergeSum.mem}개` : '', mergeSum.tags ? `태그 ${mergeSum.tags}칸` : '']
+                        .filter(Boolean)
+                        .join(', ') || '재생 수·날짜',
+                    )}{' '}
+                    남길 파일로 옮길 수 있어요. 지우기 전에 합친 정보를 DJ 앱으로 가져가세요.
+                  </>
+                : '지울 후보에만 있는 큐나 태그가 없어요. 바로 정리해도 됩니다.'}
+              {mergeSum.otherEdit > 0 && <span className="muted"> 길이가 다른 편집본(Extended 등) {mergeSum.otherEdit}묶음은 큐 위치가 맞지 않아 큐를 옮기지 않아요.</span>}
+            </p>
+            {mergeSum.groups > 0 && (
+              <div className="gig-actions">
+                <button className="ghost sm" onClick={exportMerged}>
+                  합친 Rekordbox XML 내려받기
+                </button>
+                {library.platform !== 'rekordbox' && <span className="muted small">지금은 Rekordbox XML로만 내보낼 수 있어요.</span>}
+              </div>
+            )}
+          </div>
+        )}
         {note && <p className="muted small gig-note">{note}</p>}
 
         <ol className="gig-list">
@@ -299,6 +374,15 @@ function CheckCard({
                         </a>
                       ))}
                     </span>
+                  )}
+                  {isDup && i.keep && plans.get(i.group!) && (
+                    <ul className="gig-merge small">
+                      {describePlan(plans.get(i.group!)!, byId).map((l) => (
+                        <li key={l.text} className={l.tone}>
+                          {l.text}
+                        </li>
+                      ))}
+                    </ul>
                   )}
                   {!(isDup && i.keep) && (
                     <label className="gig-fix small" title="고쳤으면 체크하세요. 이 브라우저에만 저장됩니다.">
