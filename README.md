@@ -4,6 +4,8 @@ DJ 라이브러리를 점검하고 셋을 준비하는 브라우저 도구예요
 
 > A browser-only DJ prep tool: library checks, harmonic mixing, set building and audio analysis. No login, no server, no uploads.
 
+**바로 쓰기: https://cigasmork.github.io/support-to-dj/** (설치 없이 브라우저에서 열면 돼요)
+
 ## 기능
 
 ### 라이브러리
@@ -44,12 +46,17 @@ npm test           # 테스트(vitest)
 npm run build      # dist/ 에 정적 파일 생성
 ```
 
-결과물은 정적 파일이라 어디에나 올릴 수 있어요(라우팅은 해시 방식). 스템 분리를 여러 스레드로 빠르게 돌리려면 서버가 아래 헤더를 보내야 해요. 없으면 한 스레드로 느리게 돌아요.
+결과물은 정적 파일이라 어디에나 올릴 수 있어요(라우팅은 해시 방식). 스템 분리를 여러 스레드로 빠르게 돌리려면 페이지가 교차 출처 격리 상태여야 해요. 서버가 아래 헤더를 보내면 가장 좋아요.
 
 ```
 Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: credentialless
 ```
+
+헤더를 바꿀 수 없는 곳(GitHub Pages 등)에서는 `public/coi-serviceworker.js`가 서비스 워커로 같은 효과를 내요. 처음 방문할 때 한 번 새로고침돼요. 서비스 워커를 쓸 수 없는 환경(일부 시크릿 창, Safari 등)에서는 한 스레드로 느리게 돌아요.
+
+### GitHub Pages 배포
+`master`에 푸시하면 `.github/workflows/pages.yml`이 빌드해서 GitHub Pages에 올려요. 저장소 이름 아래 경로(`/support-to-dj/`)에 맞게 `BASE_PATH`를 넘겨 빌드해요.
 
 ### 테스트 음원
 `node scripts/fetch-test-audio.mjs`를 실행하면 Wikimedia Commons의 자유 라이선스 음원 5곡을 `test-audio/`에 받아요. 음원은 git에 넣지 않아요. 출처와 라이선스는 `scripts/test-audio.sources.json`에 있어요.

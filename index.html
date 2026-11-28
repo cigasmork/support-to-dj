@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DJ 라이브러리 리더</title>
+    <!--
+      GitHub Pages는 헤더를 못 바꿔서, 스템 분리의 멀티스레드 WASM에 필요한 교차 출처 격리(COOP/COEP)를
+      서비스 워커로 흉내 낸다(coi-serviceworker, MIT). 서버가 이미 헤더를 보내면(개발 서버) 아무것도 하지 않는다.
+      credentialless: 다른 출처 리소스(모델 다운로드 등)를 막지 않는 완화된 방식. 첫 방문에 한 번 새로고침된다.
+    -->
+    <script>
+      window.coi = { coepCredentialless: () => true, quiet: true };
+    </script>
+    <script src="%BASE_URL%coi-serviceworker.js"></script>
   </head>
   <body>
     <div id="root"></div>
