@@ -4,6 +4,7 @@ import { SECTION_LABEL } from '../lib/audio/structure';
 import type { ExportJob } from '../lib/export/formats';
 import { ExportButtons } from './ExportButtons';
 import { KeyChip } from './KeyChip';
+import { StemsCard } from './StemsCard';
 import type { AnalysisResult } from '../lib/audio/analyze';
 import { STAGE_LABEL } from '../lib/audio/client';
 import { penalties } from '../lib/audio/platforms';
@@ -204,6 +205,7 @@ function Detail({ item, track }: { item: AudioItem; track?: Track }) {
       )}
 
       <RhythmCard r={r} track={track} file={item.file} />
+      <StemsCard file={item.file} durationSec={r.durationSec} />
 
       <div className="au-grid">
         <div className="au-card">

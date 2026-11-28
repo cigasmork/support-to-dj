@@ -471,3 +471,59 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* 스템 분리 */
+.st-model {
+  margin: 0;
+  line-height: 1.5;
+}
+.st-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.st-bar {
+  flex: 1 1 200px;
+  height: 8px;
+  background: var(--bg2);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.st-bar span {
+  display: block;
+  height: 100%;
+  background: var(--acc);
+  transition: width 0.2s;
+}
+.st-mixer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.st-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg2);
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+.st-row.off b {
+  color: var(--mute);
+  text-decoration: line-through;
+}
+.st-mute {
+  font: inherit;
+  font-size: 11px;
+  color: var(--ok);
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.st-row.off .st-mute {
+  color: var(--mute);
+}

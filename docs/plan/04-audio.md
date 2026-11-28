@@ -201,3 +201,40 @@
 ### 아직
 - 마커 끌어서 옮기기, 큐별 맞음/틀림 평가(기획서 5번 일부)
 - 에너지 가중치 보정, 보컬 구간 등 더 세밀한 구간 이름
+
+## 구현 상태: M8 스템 분리 (2026-11-28)
+코드: `src/lib/stems/`(chunk, stft, spleeter, models, worker, client, wav), `src/components/StemsCard.tsx`. 오디오 분석 상세 화면의 "스템 분리" 카드.
+
+### 모델 고르기(라이선스)
+| 후보 | 가중치 라이선스 | 판단 |
+|---|---|---|
+| **Spleeter 4stems**(Deezer) | MIT(JOSS 논문에 "source code and pre-trained models … MIT"). README는 코드만 언급, issue #898 미해결 | **사용**. 학습 데이터는 Deezer 자체 카탈로그라 MUSDB18 비상업 조건이 없다 |
+| Demucs v4 | 저자가 issue #327에서 "provided only for scientific purposes" | 쓰지 않음(상업 이용 불명확) |
+| Open-Unmix umxhq | MIT(Zenodo). 학습 데이터 MUSDB18-HQ는 학술용 | 후보(브라우저용 ONNX 없음) |
+| Open-Unmix umxl | CC BY-NC-SA 4.0 | 쓰지 않음 |
+| UVR/MDX-Net | 공식 가중치 라이선스 없음 | 쓰지 않음 |
+상용 서비스 전에는 법률 검토를 권한다(Spleeter 라이선스 문구 불일치).
+
+### 쓰는 파일
+- 모델: Hugging Face `Best-Practice/spleeter-4stems-onnx`(변환 Apache-2.0, 가중치 MIT) `{vocals,drums,bass,other}.fp16.onnx` 4개, 합계 78.9MB. 공개된 SHA-256으로 확인. 앱은 사용자가 "모델 받고 스템 나누기"를 누를 때만 받고 Cache Storage에 보관한다. 개발용 사본은 `test-models/`(git 제외).
+- 런타임: onnxruntime-web 1.31.1(MIT). WebGPU가 되면 GPU, 아니면 WASM.
+
+### 구현
+- 모델 카드의 계약을 그대로: 44.1kHz 스테레오, 주기형 Hann 4096, 홉 1024, 앞쪽 3072샘플 패딩, 입력 [2, 1, 512, 1024] 크기 스펙트로그램, 비율 마스크(e²+1e-10/4)/(Σe²+1e-10), 1024칸 위는 프레임 평균, 원래 복소 스펙트럼에 곱해 역STFT.
+- 곡 전체를 한 번에 하면 STFT만 수백 MB라 512프레임에 맞는 조각(521,216샘플 ≈ 11.8초)으로 나누고 2초씩 겹쳐 사다리꼴 가중치로 잇는다.
+- 디코딩은 오디오 분석과 같은 길, 44.1kHz가 아니면 OfflineAudioContext로 리샘플.
+- 결과: 스템별 미리 듣기(켜기/끄기), 스템별 24비트 WAV, 아카펠라(보컬), 인스트루멘털(보컬 뺀 셋의 합), 전부 ZIP.
+
+### 검증
+- 가짜 모델로 "네 스템의 합 = 원곡"(조각 이음 포함, < −100dB).
+- 실제 모델(Node, onnxruntime-web WASM): 합성 킥 + 화음에서 합 = 원곡(< −80dB), 드럼 스템이 킥을 가져감(드럼↔킥 −15.1dB, 믹스↔킥 −3.2dB). 6초에 4.9초(한 스레드).
+- 브라우저(헤드리스 Chrome, WASM 4스레드): 1분 곡을 20.4초에 4스템(약 3배 빠름). 5분 곡은 100초 안팎 예상. WebGPU는 헤드리스에 GPU가 없어 확인하지 못했다.
+
+### 배포 때 필요한 것
+- 멀티스레드 WASM은 교차 출처 격리가 필요: `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`(개발 서버·preview에는 vite.config.ts에 넣음). 정적 호스팅에도 같은 헤더를 붙인다. 없으면 한 스레드로 3~4배 느리다.
+- 멀티스레드 보조 워커가 런타임 스크립트를 찾도록 `ort.env.wasm.wasmPaths`에 wasm과 mjs 경로를 둘 다 준다(wasm만 주면 Vite에서 세션 만들기가 멈춘다).
+- 모델은 지금 Hugging Face에서 직접 받는다. 서비스로 낼 때는 같은 파일을 자체 호스팅(라이선스상 재배포 가능, 고지 포함)하는 것을 권한다.
+
+### 아직
+- WebGPU 실제 속도 확인(GPU 있는 브라우저), GPU 멈춤 감시(N초 진행 없으면 CPU로)
+- 더 좋은 품질의 상업 이용 가능 모델 검토, 2스템 전용 빠른 모드
