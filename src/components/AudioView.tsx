@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { compareWithTrack, fillFromAnalysis, libraryMatcher, type Comparison } from '../lib/audio/library';
+import { compareCues, compareWithTrack, CUE_COLOR, fillFromAnalysis, libraryMatcher, type Comparison } from '../lib/audio/library';
+import { SECTION_LABEL } from '../lib/audio/structure';
 import type { ExportJob } from '../lib/export/formats';
 import { ExportButtons } from './ExportButtons';
 import { KeyChip } from './KeyChip';
@@ -51,7 +52,7 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
 
   const exportCsv = () => {
     const q = (s: string | number | undefined) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-    const lines = ['파일,BPM,키,키 신뢰도,형식,샘플레이트,비트,kbps,길이(초),통합 LUFS,트루 피크 dBTP,LRA,차단 주파수 Hz,절벽,음질 판정,추정 음질,근거'];
+    const lines = ['파일,BPM,키,키 신뢰도,에너지(추정),구간,형식,샘플레이트,비트,kbps,길이(초),통합 LUFS,트루 피크 dBTP,LRA,차단 주파수 Hz,절벽,음질 판정,추정 음질,근거'];
     for (const x of done) {
       const r = x.result!;
       lines.push(
@@ -60,6 +61,8 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
           r.tempo?.bpm ?? '',
           r.key?.camelot ?? '',
           r.key?.confidence ?? '',
+          r.structure?.energy ?? '',
+          q(r.structure?.sections.map((x) => `${x.type}@${x.startBar}`).join(' ') ?? ''),
           q(r.container),
           r.sampleRate,
           r.bits ?? '',
@@ -200,7 +203,7 @@ function Detail({ item, track }: { item: AudioItem; track?: Track }) {
         </p>
       )}
 
-      <RhythmCard r={r} track={track} />
+      <RhythmCard r={r} track={track} file={item.file} />
 
       <div className="au-grid">
         <div className="au-card">
@@ -358,8 +361,10 @@ const KEY_TEXT: Record<Comparison['key'], string> = {
   missing: '라이브러리에 없음',
 };
 
-function RhythmCard({ r, track }: { r: AnalysisResult; track?: Track }) {
+function RhythmCard({ r, track, file }: { r: AnalysisResult; track?: Track; file: File }) {
   const cmp = track ? compareWithTrack(r, track) : undefined;
+  const cueCmp = track ? compareCues(r, track) : undefined;
+  const st = r.structure;
   const t = r.tempo;
   const k = r.key;
   const others = t ? t.alternatives.filter((a) => Math.abs(a.bpm - t.bpm) > 1).map((a) => a.bpm.toFixed(1)) : [];
@@ -393,6 +398,16 @@ function RhythmCard({ r, track }: { r: AnalysisResult; track?: Track }) {
               : '화성이 부족해서 키를 정하지 못했어요'}
           </span>
         </div>
+        {st && (
+          <div className="au-stat">
+            <span className="muted small">에너지(추정)</span>
+            <b className="num">{st.energy.toFixed(1)}</b>
+            <span className="small muted">
+              음량·BPM·박의 빽빽함·고역 밝기로 계산한 1~10
+              {track?.energy !== undefined ? ` · 라이브러리 태그 ${track.energy}` : ''}
+            </span>
+          </div>
+        )}
         {cmp && (
           <div className="au-stat">
             <span className="muted small">라이브러리와 비교</span>
@@ -402,11 +417,78 @@ function RhythmCard({ r, track }: { r: AnalysisResult; track?: Track }) {
             <span className={`small au-cmp ${cmp.key}`}>
               키 {cmp.libKey ?? '–'} · {KEY_TEXT[cmp.key]}
             </span>
+            {cueCmp && (
+              <span className={`small au-cmp ${cueCmp.matched === cueCmp.total ? 'same' : cueCmp.matched ? 'adjacent' : 'differs'}`}>
+                내 핫큐 {cueCmp.total}개 중 {cueCmp.matched}개가 오토 큐 ±1마디 안
+              </span>
+            )}
           </div>
         )}
       </div>
       <Wave r={r} />
+      {st && <CuePads r={r} file={file} />}
       {t && <Wave r={r} zoomBars={16} />}
+    </div>
+  );
+}
+
+/** 오토 큐 패드: 누르면 그 지점부터 재생 */
+function CuePads({ r, file }: { r: AnalysisResult; file: File }) {
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const url = useMemo(() => URL.createObjectURL(file), [file]);
+  const [playing, setPlaying] = useState<number | null>(null);
+  useEffect(
+    () => () => {
+      audio.current?.pause();
+      URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  const st = r.structure!;
+  const play = (slot: number, sec: number) => {
+    if (!audio.current) {
+      audio.current = new Audio(url);
+      audio.current.onended = () => setPlaying(null);
+    }
+    const a = audio.current;
+    if (playing === slot) {
+      a.pause();
+      setPlaying(null);
+      return;
+    }
+    a.currentTime = sec;
+    a.play().catch(() => setPlaying(null));
+    setPlaying(slot);
+  };
+  return (
+    <div className="au-pads">
+      <div className="au-sections" aria-label="곡 구조">
+        {st.sections.map((s) => (
+          <span key={s.startBar} className="au-sec" style={{ flexGrow: s.bars, background: CUE_COLOR[s.type] }} title={`${SECTION_LABEL[s.type]} · ${s.bars}마디 · ${fmtTime(s.startSec)}`}>
+            {SECTION_LABEL[s.type]}
+          </span>
+        ))}
+      </div>
+      <div className="au-padrow">
+        {Array.from({ length: 6 }, (_, slot) => {
+          const c = st.cues.find((x) => x.slot === slot);
+          return (
+            <button
+              key={slot}
+              className={`au-pad${playing === slot ? ' on' : ''}`}
+              disabled={!c}
+              style={c ? { borderColor: CUE_COLOR[c.type] } : undefined}
+              onClick={() => c && play(slot, c.sec)}
+              title={c ? `${c.label} · ${c.bar + 1}마디 · ${fmtTime(c.sec)}` : '해당 구간 없음'}
+            >
+              <b style={c ? { color: CUE_COLOR[c.type] } : undefined}>{String.fromCharCode(65 + slot)}</b>
+              <span className="small">{c ? c.label : '–'}</span>
+              <span className="small muted num">{c ? `${playing === slot ? '■ ' : ''}${fmtTime(c.sec)}` : ''}</span>
+            </button>
+          );
+        })}
+      </div>
+      <span className="muted small">패드를 누르면 그 지점부터 재생돼요. 다시 누르면 멈춰요. 구간은 8마디 단위로 음량·킥·고역 변화를 보고 정한 추정이에요.</span>
     </div>
   );
 }
@@ -476,17 +558,20 @@ function FillExport({
   library: ParsedLibrary;
   findTrack: (name: string, dur?: number) => Track | undefined;
 }) {
+  const [cues, setCues] = useState(true);
+  const [energy, setEnergy] = useState(true);
   const fills = useMemo(() => {
     const out: { track: Track; filled: string[] }[] = [];
     for (const x of items) {
       const t = findTrack(x.file.name, x.result!.durationSec);
       if (!t) continue;
-      const f = fillFromAnalysis(t, x.result!);
+      const f = fillFromAnalysis(t, x.result!, { cues, energy });
       if (f.filled.length) out.push(f);
     }
     return out;
-  }, [items, findTrack]);
-  if (!fills.length) return null;
+  }, [items, findTrack, cues, energy]);
+  const linked = items.some((x) => findTrack(x.file.name, x.result!.durationSec));
+  if (!linked) return null;
   const job = (): ExportJob => ({
     baseName: '오디오 분석 · 빈 칸 채움',
     playlists: [{ name: '오디오 분석 · BPM·키 채움', trackIds: fills.map((f) => f.track.id) }],
@@ -495,11 +580,20 @@ function FillExport({
     folder: 'Crate reader',
   });
   return (
-    <ExportButtons
-      job={job}
-      platform={library.platform}
-      formats={['rekordbox', 'traktor']}
-      label={`라이브러리 곡 ${fills.length}개의 빈 BPM·키·그리드를 채워서`}
-    />
+    <div className="au-fill">
+      <ExportButtons
+        job={job}
+        platform={library.platform}
+        formats={['rekordbox', 'traktor']}
+        disabled={!fills.length}
+        label={fills.length ? `라이브러리 곡 ${fills.length}개의 빈 칸을 채워서` : '라이브러리 곡에 채울 빈 칸이 없어요'}
+      />
+      <label className="small">
+        <input type="checkbox" checked={cues} onChange={(e) => setCues(e.target.checked)} /> 오토 큐(빈 핫큐 슬롯·구간 메모리 큐)
+      </label>
+      <label className="small">
+        <input type="checkbox" checked={energy} onChange={(e) => setEnergy(e.target.checked)} /> 에너지(코멘트에 "Energy N")
+      </label>
+    </div>
   );
 }

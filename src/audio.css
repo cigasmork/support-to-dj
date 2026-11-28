@@ -393,3 +393,81 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* 오토 큐 */
+.au-pads {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.au-sections {
+  display: flex;
+  height: 20px;
+  border-radius: 6px;
+  overflow: hidden;
+  gap: 1px;
+}
+.au-sec {
+  flex-basis: 0;
+  min-width: 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(0, 0, 0, 0.75);
+  padding: 3px 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+.au-padrow {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.au-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 8px;
+  cursor: pointer;
+  min-width: 0;
+  text-align: left;
+}
+.au-pad b {
+  font-size: 16px;
+}
+.au-pad span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.au-pad.on {
+  background: var(--acc-dim);
+}
+.au-pad:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.au-fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  flex-basis: 100%;
+}
+.au-fill label input {
+  accent-color: var(--acc);
+  vertical-align: -2px;
+}
+@media (max-width: 600px) {
+  .au-padrow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

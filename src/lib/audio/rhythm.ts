@@ -76,11 +76,16 @@ export const HOP_SEC = HOP / ANALYSIS_RATE;
  */
 const FRAME_OFFSET = (N / 2 + HOP) / ANALYSIS_RATE;
 
+/** 시각(초)에 해당하는 온셋 프레임 번호 */
+export const frameAt = (sec: number) => Math.round((sec - FRAME_OFFSET) / HOP_SEC);
+
 export interface Onsets {
   full: Float32Array;
   low: Float32Array;
   /** 박 찾기용: 저역(킥) 위주로 섞은 것. 전 대역만 쓰면 엇박 하이햇이 박으로 잡힌다 */
   beat: Float32Array;
+  /** 프레임별 저역 크기(증가량이 아니라 크기). 킥과 엇박 베이스를 가르는 데 쓴다 */
+  lowLevel: Float32Array;
 }
 
 export function onsetEnvelope(x: Float32Array): Onsets {
@@ -94,6 +99,7 @@ export function onsetEnvelope(x: Float32Array): Onsets {
   let cur = new Float64Array(half);
   const full = new Float32Array(frames);
   const low = new Float32Array(frames);
+  const lowLevel = new Float32Array(frames);
   const lowBins = Math.ceil((170 / ANALYSIS_RATE) * N);
   for (let f = 0; f < frames; f++) {
     const s = f * HOP;
@@ -105,7 +111,9 @@ export function onsetEnvelope(x: Float32Array): Onsets {
     let sum = 0;
     let lsum = 0;
     for (let k = 1; k < half; k++) {
-      const m = Math.log1p(100 * Math.sqrt(re[k] * re[k] + im[k] * im[k]));
+      const mag = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+      if (k <= lowBins) lowLevel[f] += mag;
+      const m = Math.log1p(100 * mag);
       cur[k] = m;
       const d = m - prev[k];
       if (d > 0) {
@@ -123,7 +131,7 @@ export function onsetEnvelope(x: Float32Array): Onsets {
   const L = normalizeEnv(low);
   const beat = new Float32Array(frames);
   for (let i = 0; i < frames; i++) beat[i] = L[i] + 0.5 * F[i];
-  return { full: F, low: L, beat };
+  return { full: F, low: L, beat, lowLevel };
 }
 
 /** 1초 이동 평균을 빼고(느린 음량 변화 제거) 양수만 남긴 뒤 최댓값 1로 */
@@ -277,7 +285,23 @@ export function detectTempo(on: Onsets, opts: TempoOptions = {}): TempoResult | 
   // 4) 첫 박과 마디 첫 박
   const period = 60 / bpm;
   const t0 = fine.phase * lagOf(bpm) * HOP_SEC + FRAME_OFFSET;
-  const first = ((t0 % period) + period) % period;
+  let first = ((t0 % period) + period) % period;
+  // 엇박 베이스(하우스)도 저역 온셋이 커서 반 박 어긋날 수 있다. 박 직후 저역 크기가 반 박 뒤보다 확실히 작으면 옮긴다
+  const lowAt = (start: number) => {
+    let sum = 0;
+    let cnt = 0;
+    for (let t = start; t < e.length * HOP_SEC; t += period) {
+      const fi = Math.round((t - FRAME_OFFSET) / HOP_SEC);
+      let v = 0;
+      for (let d = 0; d <= 4; d++) v = Math.max(v, on.lowLevel[fi + d] ?? 0);
+      sum += v;
+      cnt++;
+    }
+    return cnt ? sum / cnt : 0;
+  };
+  const here = lowAt(first);
+  const half = lowAt(first + period / 2);
+  if (half > here * 1.15) first = (first + period / 2) % period;
   const nBeats = Math.floor((e.length * HOP_SEC - first) / period);
   const bar = [0, 0, 0, 0];
   for (let j = 0; j < nBeats; j++) {

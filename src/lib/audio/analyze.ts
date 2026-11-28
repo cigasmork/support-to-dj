@@ -9,12 +9,13 @@ import { decodeAiff, isAiff } from './aiff';
 import { measureLoudness, type LoudnessResult } from './loudness';
 import { detectKey, type KeyResult } from './key';
 import { judgeQuality, type QualityResult } from './quality';
-import { detectTempo, onsetEnvelope, resampleTo, type TempoResult } from './rhythm';
+import { ANALYSIS_RATE, detectTempo, onsetEnvelope, resampleTo, type TempoResult } from './rhythm';
+import { detectStructure, type StructureResult } from './structure';
 import { analyzeSpectrum, type SpectrumResult } from './spectrum';
 import { waveform3, type Waveform } from './waveform';
 
 /** 알고리즘이 바뀌면 올린다(저장된 결과를 다시 분석) */
-export const ANALYSIS_VERSION = 2;
+export const ANALYSIS_VERSION = 3;
 
 export interface DecodedAudio {
   sampleRate: number;
@@ -42,6 +43,8 @@ export interface AnalysisResult {
   /** BPM·비트그리드(짧거나 박이 없으면 undefined) */
   tempo?: TempoResult;
   key?: KeyResult;
+  /** 곡 구조·오토 큐·에너지(박을 못 찾았거나 너무 짧으면 undefined) */
+  structure?: StructureResult;
   waveform: Waveform;
   analyzedAt: string;
 }
@@ -102,8 +105,10 @@ export function analyzeDecoded(
   const waveform = waveform3(mono, sampleRate);
   onStage?.('rhythm');
   const small = resampleTo(mono, sampleRate);
-  const tempo = detectTempo(onsetEnvelope(small));
+  const onsets = onsetEnvelope(small);
+  const tempo = detectTempo(onsets);
   const key = detectKey(small);
+  const structure = detectStructure(small, ANALYSIS_RATE, onsets, tempo, loudness.integrated);
   const container = extOf(meta.name) || 'audio';
   const kbps = durationSec > 0 ? (meta.size * 8) / durationSec / 1000 : undefined;
   // m4a는 비트레이트로 ALAC(무손실)인지 가린다
@@ -135,6 +140,7 @@ export function analyzeDecoded(
     quality,
     tempo,
     key,
+    structure,
     waveform,
     analyzedAt: new Date().toISOString(),
   };
