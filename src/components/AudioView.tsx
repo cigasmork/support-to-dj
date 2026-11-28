@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { compareCues, compareWithTrack, CUE_COLOR, fillFromAnalysis, libraryMatcher, type Comparison } from '../lib/audio/library';
-import { SECTION_LABEL } from '../lib/audio/structure';
+import { DEFAULT_ENERGY_WEIGHTS, energyFrom, SECTION_LABEL, type EnergyWeights } from '../lib/audio/structure';
+import { loadEnergyWeights } from '../lib/store/db';
+import { ValidationCard } from './ValidationCard';
 import type { ExportJob } from '../lib/export/formats';
 import { ExportButtons } from './ExportButtons';
 import { KeyChip } from './KeyChip';
@@ -32,6 +34,10 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const dirRef = useRef<HTMLInputElement>(null);
   const findTrack = useLibraryIndex(library);
+  const [weights, setWeights] = useState<EnergyWeights>(DEFAULT_ENERGY_WEIGHTS);
+  useEffect(() => {
+    loadEnergyWeights<EnergyWeights>().then((w) => w && setWeights(w));
+  }, []);
 
   useEffect(() => {
     // 폴더 선택 속성은 React가 모르는 속성이라 직접 붙인다
@@ -47,6 +53,15 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
 
   const sel = items.find((x) => x.id === selId) ?? items.find((x) => x.result);
   const done = items.filter((x) => x.result);
+  const pairs = useMemo(
+    () =>
+      done.flatMap((x) => {
+        const track = findTrack(x.file.name, x.result!.durationSec);
+        return track ? [{ result: x.result!, track }] : [];
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, findTrack],
+  );
   const counts = { fake: 0, suspect: 0 };
   for (const x of done) if (x.result!.quality.verdict === 'fake') counts.fake++;
   else if (x.result!.quality.verdict === 'suspect') counts.suspect++;
@@ -132,7 +147,7 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
             <button className="ghost sm" onClick={exportCsv} disabled={!done.length}>
               결과 CSV
             </button>
-            {library && <FillExport items={done} library={library} findTrack={findTrack} />}
+            {library && <FillExport items={done} library={library} findTrack={findTrack} weights={weights} />}
             <button className="link small" onClick={() => audioSession.clear()}>
               목록 비우기
             </button>
@@ -152,7 +167,9 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
         </section>
       )}
 
-      {sel?.result && <Detail item={sel} track={findTrack(sel.file.name, sel.result.durationSec)} />}
+      {pairs.length > 0 && <ValidationCard pairs={pairs} weights={weights} onWeights={(w) => setWeights(w ?? DEFAULT_ENERGY_WEIGHTS)} />}
+
+      {sel?.result && <Detail item={sel} track={findTrack(sel.file.name, sel.result.durationSec)} weights={weights} />}
       {sel?.error && (
         <p className="status error">
           {sel.file.name}: {sel.error}
@@ -184,7 +201,7 @@ function Row({ item: x, on, onPick }: { item: AudioItem; on: boolean; onPick: ()
   );
 }
 
-function Detail({ item, track }: { item: AudioItem; track?: Track }) {
+function Detail({ item, track, weights }: { item: AudioItem; track?: Track; weights: EnergyWeights }) {
   const r = item.result!;
   const L = r.loudness;
   const pen = penalties(L.integrated, L.truePeakDb);
@@ -204,7 +221,7 @@ function Detail({ item, track }: { item: AudioItem; track?: Track }) {
         </p>
       )}
 
-      <RhythmCard r={r} track={track} file={item.file} />
+      <RhythmCard r={r} track={track} file={item.file} weights={weights} />
       <StemsCard file={item.file} durationSec={r.durationSec} />
 
       <div className="au-grid">
@@ -363,7 +380,7 @@ const KEY_TEXT: Record<Comparison['key'], string> = {
   missing: '라이브러리에 없음',
 };
 
-function RhythmCard({ r, track, file }: { r: AnalysisResult; track?: Track; file: File }) {
+function RhythmCard({ r, track, file, weights }: { r: AnalysisResult; track?: Track; file: File; weights: EnergyWeights }) {
   const cmp = track ? compareWithTrack(r, track) : undefined;
   const cueCmp = track ? compareCues(r, track) : undefined;
   const st = r.structure;
@@ -403,7 +420,7 @@ function RhythmCard({ r, track, file }: { r: AnalysisResult; track?: Track; file
         {st && (
           <div className="au-stat">
             <span className="muted small">에너지(추정)</span>
-            <b className="num">{st.energy.toFixed(1)}</b>
+            <b className="num">{(st.features ? energyFrom(st.features, weights) : st.energy).toFixed(1)}</b>
             <span className="small muted">
               음량·BPM·박의 빽빽함·고역 밝기로 계산한 1~10
               {track?.energy !== undefined ? ` · 라이브러리 태그 ${track.energy}` : ''}
@@ -555,10 +572,12 @@ function FillExport({
   items,
   library,
   findTrack,
+  weights,
 }: {
   items: AudioItem[];
   library: ParsedLibrary;
   findTrack: (name: string, dur?: number) => Track | undefined;
+  weights: EnergyWeights;
 }) {
   const [cues, setCues] = useState(true);
   const [energy, setEnergy] = useState(true);
@@ -567,11 +586,11 @@ function FillExport({
     for (const x of items) {
       const t = findTrack(x.file.name, x.result!.durationSec);
       if (!t) continue;
-      const f = fillFromAnalysis(t, x.result!, { cues, energy });
+      const f = fillFromAnalysis(t, x.result!, { cues, energy, weights });
       if (f.filled.length) out.push(f);
     }
     return out;
-  }, [items, findTrack, cues, energy]);
+  }, [items, findTrack, cues, energy, weights]);
   const linked = items.some((x) => findTrack(x.file.name, x.result!.durationSec));
   if (!linked) return null;
   const job = (): ExportJob => ({

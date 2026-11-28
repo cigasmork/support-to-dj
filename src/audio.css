@@ -527,3 +527,28 @@
 .st-row.off .st-mute {
   color: var(--mute);
 }
+
+/* 라이브러리 검증 */
+.va-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.va-note {
+  margin: 0;
+  line-height: 1.5;
+}
+.va-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.va-miss summary {
+  cursor: pointer;
+}
+@media (max-width: 860px) {
+  .va-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -119,3 +119,16 @@ export async function loadAnalysis<T>(key: string): Promise<T | undefined> {
 export async function saveAnalysis(key: string, result: unknown): Promise<boolean> {
   return put(`analysis:${key}`, result);
 }
+
+/** 사용자 라이브러리에 맞춰 다시 맞춘 에너지 가중치(없으면 기본값) */
+export async function loadEnergyWeights<T>(): Promise<T | undefined> {
+  return get<T>('energy-weights');
+}
+
+export async function saveEnergyWeights(w: unknown | undefined): Promise<boolean> {
+  if (w === undefined) {
+    await del(['energy-weights']);
+    return true;
+  }
+  return put('energy-weights', w);
+}

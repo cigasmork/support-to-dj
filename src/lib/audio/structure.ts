@@ -42,11 +42,29 @@ export interface AutoCue {
   bar: number;
 }
 
+export interface EnergyFeatures {
+  loud: number;
+  fast: number;
+  dense: number;
+  bright: number;
+}
+
+/** 기본 가중치(정답 데이터 없이 정한 값). 사용자 라이브러리로 다시 맞출 수 있다(validate.ts) */
+export const DEFAULT_ENERGY_WEIGHTS = { bias: 0, loud: 0.35, fast: 0.3, dense: 0.2, bright: 0.15 };
+export type EnergyWeights = typeof DEFAULT_ENERGY_WEIGHTS;
+
+export function energyFrom(f: EnergyFeatures, w: EnergyWeights = DEFAULT_ENERGY_WEIGHTS): number {
+  const v = w.bias + w.loud * f.loud + w.fast * f.fast + w.dense * f.dense + w.bright * f.bright;
+  return Math.round((1 + 9 * Math.max(0, Math.min(1, v))) * 10) / 10;
+}
+
 export interface StructureResult {
   sections: Section[];
   cues: AutoCue[];
   /** 1~10(소수 한 자리), 추정 */
   energy: number;
+  /** 에너지 계산에 쓴 값(0~1). 사용자 라이브러리로 가중치를 다시 맞출 때 쓴다 */
+  features: EnergyFeatures;
   barSec: number;
 }
 
@@ -175,9 +193,10 @@ export function detectStructure(x: Float32Array, fs: number, on: Onsets, tempo: 
   const fast = clamp01((tempo.bpm - 90) / 55); // 90 → 0, 145 → 1
   const dense = clamp01(density / 0.6);
   const brightS = clamp01((bright + 25) / 20); // 고역이 −25dB → 0, −5dB → 1
-  const energy = Math.round((1 + 9 * (0.35 * loud + 0.3 * fast + 0.2 * dense + 0.15 * brightS)) * 10) / 10;
+  const features: EnergyFeatures = { loud, fast, dense, bright: brightS };
+  const energy = energyFrom(features);
 
-  return { sections, cues, energy, barSec };
+  return { sections, cues, energy, features, barSec };
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;

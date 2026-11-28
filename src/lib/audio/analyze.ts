@@ -15,7 +15,7 @@ import { analyzeSpectrum, type SpectrumResult } from './spectrum';
 import { waveform3, type Waveform } from './waveform';
 
 /** 알고리즘이 바뀌면 올린다(저장된 결과를 다시 분석) */
-export const ANALYSIS_VERSION = 3;
+export const ANALYSIS_VERSION = 4;
 
 export interface DecodedAudio {
   sampleRate: number;

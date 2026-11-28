@@ -3,7 +3,7 @@ import { relation } from '../harmony/camelot';
 import { camelotToNoteName } from '../library/keys';
 import type { BeatgridMarker, Cue, ParsedLibrary, Track } from '../library/types';
 import type { AnalysisResult } from './analyze';
-import type { AutoCue, SectionType } from './structure';
+import { energyFrom, type AutoCue, type EnergyWeights, type SectionType } from './structure';
 
 const fold = (s: string) =>
   s
@@ -78,6 +78,8 @@ export interface FillOptions {
   cues?: boolean;
   /** 에너지가 없으면 코멘트에 "Energy N" */
   energy?: boolean;
+  /** 사용자 라이브러리로 다시 맞춘 에너지 가중치 */
+  weights?: EnergyWeights;
 }
 
 /**
@@ -124,7 +126,7 @@ export function fillFromAnalysis(t: Track, r: AnalysisResult, opts: FillOptions 
     if (mem) filled.push(`메모리 큐 ${mem}개`);
   }
   if (opts.energy && st && t.energy === undefined) {
-    const e = Math.max(1, Math.min(10, Math.round(st.energy)));
+    const e = Math.max(1, Math.min(10, Math.round(opts.weights && st.features ? energyFrom(st.features, opts.weights) : st.energy)));
     n.energy = e;
     n.comment = t.comment ? `${t.comment} - Energy ${e}` : `Energy ${e}`;
     filled.push('에너지');
