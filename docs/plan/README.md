@@ -66,7 +66,7 @@ beatsperyear에서 확인한 것 중 계획에 반영한 것:
 | M6 | BPM·키 감지 + 파형 | 완료([04-audio.md](04-audio.md) 구현 상태) | M5 |
 | M7 | 오토 큐 + Rekordbox XML 큐 내보내기 | 완료([04-audio.md](04-audio.md) 구현 상태) | M5, M6, M1 export |
 | M8 | 스템 분리(보컬/반주 → 4스템) | 완료(Spleeter 4스템, [04-audio.md](04-audio.md) 구현 상태) | M5 |
-| M9 | 추가 기능(오디오→MIDI, 코드 인식, Serato 큐 읽기 등) | Serato 큐 읽기·코드 인식 완료, 나머지 대기 | – |
+| M9 | 추가 기능(오디오→MIDI, 코드 인식, Serato 큐 읽기 등) | Serato 큐 읽기·코드 인식·오디오→MIDI 완료, 피치·템포 변경 대기 | – |
 
 M2와 M3는 서로 독립이라 순서를 바꿀 수 있다. 오디오(M5~)는 라이브러리 기능과 별개 트랙이라 나란히 진행할 수 있다.
 
@@ -83,7 +83,7 @@ M2와 M3는 서로 독립이라 순서를 바꿀 수 있다. 오디오(M5~)는 �
 | onnxruntime-web | ML 추론 | MIT | 사용(M8, 1.31.1) |
 | ffmpeg.wasm | 디코딩·인코딩 | 래퍼는 MIT, 코어는 빌드에 따라 LGPL/GPL | 필요할 때만, 빌드 확인 |
 | essentia.js | 오디오 분석 | AGPL-3.0 | 쓰지 않음(직접 구현) |
-| basic-pitch (Spotify) | 오디오→MIDI | Apache-2.0 | M9에서 사용 |
+| basic-pitch (Spotify) | 오디오→MIDI | Apache-2.0 | 사용(M9, 모델 225KB 앱에 포함, 라이선스 전문 동봉) |
 | Demucs (Meta) | 4스템 분리 | 코드 MIT, 가중치는 저자가 "과학적 목적 전용" | 쓰지 않음 |
 | UVR MDX-Net 계열 모델 | 2스템 분리 | 공식 가중치 라이선스 없음 | 쓰지 않음 |
 | Spleeter 4stems(ONNX 변환) | 4스템 분리 | 가중치 MIT(논문), 변환 Apache-2.0 | **사용**(M8) |

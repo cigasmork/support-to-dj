@@ -7,8 +7,8 @@ import { loadModel, type ModelInfo } from './models';
 import { SPLEETER_RATE } from './spleeter';
 import type { StemRequest, StemResponse } from './worker';
 
-/** 파일 → 44.1kHz 스테레오 float */
-export async function decodeForStems(file: File): Promise<[Float32Array, Float32Array]> {
+/** 파일 → 원하는 샘플레이트의 스테레오 float(리샘플은 브라우저 오디오 엔진) */
+export async function decodeTo(file: File, targetRate: number): Promise<[Float32Array, Float32Array]> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let rate: number;
   let channels: Float32Array[];
@@ -22,17 +22,19 @@ export async function decodeForStems(file: File): Promise<[Float32Array, Float32
     rate = lossless.sampleRate;
     channels = lossless.channels;
   } else {
-    const ctx = new OfflineAudioContext(2, 1, sniffSampleRate(bytes) ?? SPLEETER_RATE);
+    const ctx = new OfflineAudioContext(2, 1, sniffSampleRate(bytes) ?? targetRate);
     const ab = await ctx.decodeAudioData(bytes.buffer.slice(0));
     rate = ab.sampleRate;
     channels = Array.from({ length: ab.numberOfChannels }, (_, i) => ab.getChannelData(i));
   }
-  const L = channels[0];
-  const R = channels[1] ?? channels[0];
-  if (rate === SPLEETER_RATE) return [L.slice(), R.slice()];
-  // 고품질 리샘플: 브라우저 오디오 엔진에 맡긴다
-  const len = Math.ceil((L.length * SPLEETER_RATE) / rate);
-  const off = new OfflineAudioContext(2, len, SPLEETER_RATE);
+  return resampleStereo(channels[0], channels[1] ?? channels[0], rate, targetRate);
+}
+
+/** 스테레오 float 리샘플(OfflineAudioContext) */
+export async function resampleStereo(L: Float32Array, R: Float32Array, rate: number, targetRate: number): Promise<[Float32Array, Float32Array]> {
+  if (rate === targetRate) return [L.slice(), R.slice()];
+  const len = Math.ceil((L.length * targetRate) / rate);
+  const off = new OfflineAudioContext(2, len, targetRate);
   const buf = off.createBuffer(2, L.length, rate);
   buf.copyToChannel(L as Float32Array<ArrayBuffer>, 0);
   buf.copyToChannel(R as Float32Array<ArrayBuffer>, 1);
@@ -43,6 +45,9 @@ export async function decodeForStems(file: File): Promise<[Float32Array, Float32
   const out = await off.startRendering();
   return [out.getChannelData(0).slice(), out.getChannelData(1).slice()];
 }
+
+/** 파일 → 44.1kHz 스테레오 float(Spleeter 입력) */
+export const decodeForStems = (file: File) => decodeTo(file, SPLEETER_RATE);
 
 export interface StemResult {
   stems: Float32Array[][];

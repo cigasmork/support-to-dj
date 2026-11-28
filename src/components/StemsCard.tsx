@@ -8,8 +8,9 @@ import { makeZip } from '../lib/zip';
 
 const MODEL = SPLEETER_4STEMS;
 let separator: StemSeparator | undefined;
-/** 화면을 떠났다 와도 결과가 남도록(파일별) */
+/** 화면을 떠났다 와도 결과가 남도록(파일별). MIDI 변환이 스템을 쓸 수 있게 내보낸다 */
 const results = new WeakMap<File, StemResult>();
+export const stemsOf = (file: File) => results.get(file);
 
 type Phase = { kind: 'idle' } | { kind: 'download'; f: number } | { kind: 'decode' } | { kind: 'run'; done: number; total: number } | { kind: 'done' } | { kind: 'error'; message: string };
 
