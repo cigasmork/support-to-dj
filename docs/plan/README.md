@@ -66,7 +66,7 @@ beatsperyear에서 확인한 것 중 계획에 반영한 것:
 | M6 | BPM·키 감지 + 파형 | 완료([04-audio.md](04-audio.md) 구현 상태) | M5 |
 | M7 | 오토 큐 + Rekordbox XML 큐 내보내기 | 완료([04-audio.md](04-audio.md) 구현 상태) | M5, M6, M1 export |
 | M8 | 스템 분리(보컬/반주 → 4스템) | 완료(Spleeter 4스템, [04-audio.md](04-audio.md) 구현 상태) | M5 |
-| M9 | 추가 기능(오디오→MIDI, 코드 인식, Serato 큐 읽기 등) | Serato 큐 읽기·코드 인식·오디오→MIDI 완료, 피치·템포 변경 대기 | – |
+| M9 | 추가 기능(오디오→MIDI, 코드 인식, Serato 큐 읽기 등) | Serato 큐 읽기·코드 인식·오디오→MIDI·피치·템포 변경 완료 | – |
 
 M2와 M3는 서로 독립이라 순서를 바꿀 수 있다. 오디오(M5~)는 라이브러리 기능과 별개 트랙이라 나란히 진행할 수 있다.
 
@@ -87,5 +87,5 @@ M2와 M3는 서로 독립이라 순서를 바꿀 수 있다. 오디오(M5~)는 �
 | Demucs (Meta) | 4스템 분리 | 코드 MIT, 가중치는 저자가 "과학적 목적 전용" | 쓰지 않음 |
 | UVR MDX-Net 계열 모델 | 2스템 분리 | 공식 가중치 라이선스 없음 | 쓰지 않음 |
 | Spleeter 4stems(ONNX 변환) | 4스템 분리 | 가중치 MIT(논문), 변환 Apache-2.0 | **사용**(M8) |
-| SoundTouch | 피치·템포 변경 | LGPL-2.1 | 필요하면 동적 로딩으로 사용 |
+| SoundTouch | 피치·템포 변경 | LGPL-2.1 | 쓰지 않음 — 위상 보코더 직접 구현(M9) |
 | Rubber Band | 피치·템포 변경 | GPL / 상용 | 쓰지 않음 |

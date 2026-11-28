@@ -7,6 +7,7 @@ import type { ExportJob } from '../lib/export/formats';
 import { ExportButtons } from './ExportButtons';
 import { KeyChip } from './KeyChip';
 import { MidiCard } from './MidiCard';
+import { ShiftCard } from './ShiftCard';
 import { StemsCard } from './StemsCard';
 import type { AnalysisResult } from '../lib/audio/analyze';
 import { STAGE_LABEL } from '../lib/audio/client';
@@ -226,6 +227,7 @@ function Detail({ item, track, weights }: { item: AudioItem; track?: Track; weig
       <RhythmCard r={r} track={track} file={item.file} weights={weights} />
       <StemsCard file={item.file} durationSec={r.durationSec} />
       <MidiCard file={item.file} bpm={r.tempo?.bpm} />
+      <ShiftCard file={item.file} bpm={r.tempo?.bpm} camelot={r.key?.camelot} />
 
       <div className="au-grid">
         <div className="au-card">

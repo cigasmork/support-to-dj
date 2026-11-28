@@ -609,3 +609,45 @@
   background: #070707;
   border-radius: 10px;
 }
+
+/* 피치·템포 */
+.sh-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.sh-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sh-controls select,
+.sh-controls input {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+.sh-controls input {
+  width: 90px;
+}
+.sh-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sh-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.sh-result audio {
+  height: 36px;
+  max-width: 100%;
+}
