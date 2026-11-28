@@ -81,8 +81,9 @@ export async function loadLibrary(): Promise<SavedLibrary | undefined> {
 }
 
 /** 새 라이브러리를 저장한다. 이전 라이브러리의 "고쳤음" 표시는 지운다. */
-export async function saveLibrary(v: Omit<SavedLibrary, 'savedAt'>): Promise<boolean> {
-  await del(['gig-fixed']);
+export async function saveLibrary(v: Omit<SavedLibrary, 'savedAt'>, opts: { keepFixed?: boolean } = {}): Promise<boolean> {
+  // 다른 라이브러리를 넣으면 "고쳤음" 표시를 지운다. 같은 라이브러리를 보강(Serato 큐 채우기 등)할 때는 남긴다
+  if (!opts.keepFixed) await del(['gig-fixed']);
   return put('library', { ...v, savedAt: new Date().toISOString() });
 }
 

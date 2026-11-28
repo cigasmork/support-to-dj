@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { computeSummary } from '../lib/library/summary';
 import { parseCamelot } from '../lib/library/keys';
 import { KeyChip } from './KeyChip';
+import { SeratoCues } from './SeratoCues';
 import { PLATFORM_LABEL, type ParsedLibrary, type Track } from '../lib/library/types';
 
 type SortKey = 'title' | 'artist' | 'bpm' | 'camelot' | 'durationSec' | 'bitrateKbps' | 'genre' | 'playCount' | 'dateAdded' | 'cues';
@@ -51,6 +52,7 @@ export function LibraryView({
   stored,
   onReset,
   onForget,
+  onUpdate,
 }: {
   library: ParsedLibrary;
   fileNames: string[];
@@ -61,6 +63,8 @@ export function LibraryView({
   stored: boolean;
   onReset: () => void;
   onForget: () => void;
+  /** 라이브러리를 보강한 결과(Serato 큐 채우기) */
+  onUpdate?: (lib: ParsedLibrary) => void;
 }) {
   const summary = useMemo(() => computeSummary(library), [library]);
   const [query, setQuery] = useState('');
@@ -133,6 +137,8 @@ export function LibraryView({
           </button>
         </div>
       </section>
+
+      {onUpdate && <SeratoCues library={library} onUpdate={onUpdate} />}
 
       <section className="stats">
         <Stat label="BPM 있음" value={`${pct(summary.withBpm)}%`} sub={summary.bpmMedian ? `중앙값 ${Math.round(summary.bpmMedian)}` : undefined} />

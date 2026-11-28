@@ -811,3 +811,31 @@ tr.sub p {
   padding: 3px 8px;
   width: 150px;
 }
+
+/* Serato 큐 읽기 */
+.sc-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+.sc-panel.main {
+  border-color: var(--acc);
+  background: var(--acc-dim);
+}
+.sc-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 320px;
+  line-height: 1.5;
+}
+.sc-status {
+  flex-basis: 100%;
+  margin: 0;
+  line-height: 1.5;
+}

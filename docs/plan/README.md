@@ -66,7 +66,7 @@ beatsperyear에서 확인한 것 중 계획에 반영한 것:
 | M6 | BPM·키 감지 + 파형 | 완료([04-audio.md](04-audio.md) 구현 상태) | M5 |
 | M7 | 오토 큐 + Rekordbox XML 큐 내보내기 | 완료([04-audio.md](04-audio.md) 구현 상태) | M5, M6, M1 export |
 | M8 | 스템 분리(보컬/반주 → 4스템) | 완료(Spleeter 4스템, [04-audio.md](04-audio.md) 구현 상태) | M5 |
-| M9 | 추가 기능(오디오→MIDI, 코드 인식, Serato 큐 읽기 등) | – | – |
+| M9 | 추가 기능(오디오→MIDI, 코드 인식, Serato 큐 읽기 등) | Serato 큐 읽기 완료, 나머지 대기 | – |
 
 M2와 M3는 서로 독립이라 순서를 바꿀 수 있다. 오디오(M5~)는 라이브러리 기능과 별개 트랙이라 나란히 진행할 수 있다.
 

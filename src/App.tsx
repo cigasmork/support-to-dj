@@ -89,6 +89,16 @@ export default function App() {
     }
   }, []);
 
+  /** 같은 라이브러리를 보강(Serato 큐 채우기 등)한 결과로 바꾸고, 저장돼 있으면 다시 저장한다 */
+  const updateLibrary = useCallback(
+    async (library: ParsedLibrary) => {
+      if (state.status !== 'done') return;
+      setState({ ...state, library });
+      if (state.stored) await saveLibrary({ library, names: state.names, ms: state.ms }, { keepFixed: true });
+    },
+    [state],
+  );
+
   const onFiles = useCallback(
     async (files: File[]) => {
       if (!files.length) return;
@@ -224,6 +234,7 @@ export default function App() {
           stored={state.stored}
           onReset={() => setState({ status: 'idle' })}
           onForget={forget}
+          onUpdate={updateLibrary}
         />
       ) : (
         <main className="intro">
