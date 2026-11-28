@@ -72,6 +72,8 @@ export interface Track {
 
   /** 파일 경로(디코딩 완료). */
   location?: string;
+  /** Traktor가 기록한 볼륨 이름(macOS 디스크 이름 등). Traktor NML로 다시 쓸 때 쓴다. */
+  volume?: string;
   cues: Cue[];
   beatgrid: BeatgridMarker[];
 }

@@ -17,6 +17,7 @@
 | [07-track-matcher.md](07-track-matcher.md) | 목록 매칭: 붙여 넣은 목록을 내 라이브러리와 맞추기 |
 | [08-smart-crates.md](08-smart-crates.md) | 스마트 크레이트: 규칙으로 자동 플레이리스트 |
 | [09-tag-tidy.md](09-tag-tidy.md) | 태그·장르 정리 |
+| [10-traktor-serato-export.md](10-traktor-serato-export.md) | Traktor NML·Serato 크레이트로 쓰기 |
 
 테스트 음원: `node scripts/fetch-test-audio.mjs`를 실행하면 Wikimedia Commons의 자유 라이선스 음원 5곡을 `test-audio/`에 받는다(git 제외, 목록·라이선스는 `scripts/test-audio.sources.json`).
 
@@ -43,14 +44,14 @@ beatsperyear에서 확인한 것 중 계획에 반영한 것:
 6. **내보내기 `lib/export`**
    - `.m3u8`: 모든 DJ 앱이 읽는다. 플레이리스트만 담긴다.
    - **Rekordbox XML**: 플레이리스트와 큐 포인트를 담을 수 있다. Rekordbox의 "rekordbox xml" 보기에서 가져온다.
-   - Traktor NML 내보내기는 나중에 한다.
+   - Traktor NML·Serato 크레이트도 쓴다([10-traktor-serato-export.md](10-traktor-serato-export.md)).
 7. **공통 UI 부품**: 키 칩, 트랙 행, 트랙 검색 선택기, 빈 상태 안내("라이브러리를 먼저 넣어 주세요" + 예시 라이브러리 버튼).
 
 ## 마일스톤
 | # | 내용 | 크기 | 선행 |
 |---|---|---|---|
 | M0 | 라이브러리 파서 | 완료 | – |
-| M1 | 공통 기반(위 7개) | 완료(Traktor NML 내보내기는 나중) | M0 |
+| M1 | 공통 기반(위 7개) | 완료 | M0 |
 | M2 | Key wheel | 완료 | M1 중 harmony·energy만 먼저 만듦 |
 | M3 | Gig check | 완료(Rekordbox 수동 확인 남음) | M1 |
 | M4 | Set builder | 완료(Rekordbox 수동 확인 남음) | M1, M2의 harmony |
@@ -59,6 +60,7 @@ beatsperyear에서 확인한 것 중 계획에 반영한 것:
 | M4c | 스마트 크레이트(06 갭 분석 2순위) | 완료 | M1 genre·export |
 | M4d | 중복 곡 큐·태그 합치기(3순위) | 완료 | M3 |
 | M4e | 태그·장르 정리(4순위) | 완료 | M1 genre·export |
+| M4f | Traktor NML·Serato 크레이트 쓰기(6순위) | 완료 | M1 export |
 | M5 | 오디오 기반 + LUFS 측정 + 320 체크 | M | – |
 | M6 | BPM·키 감지 + 파형 | L | M5 |
 | M7 | 오토 큐 + Rekordbox XML 큐 내보내기 | L | M5, M6, M1 export |

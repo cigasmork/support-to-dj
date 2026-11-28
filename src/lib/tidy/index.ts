@@ -337,11 +337,16 @@ export function applyChanges(t: Track, changes: Change[]): Track {
 }
 
 /** 고친 곡만 담은 Rekordbox XML(플레이리스트 "태그 정리") */
-export function tidyToRekordboxXml(tracks: Track[], changes: Change[], sourcePlatform: Platform) {
+export function tidyExport(tracks: Track[], changes: Change[]) {
   const by = new Map<string, Change[]>();
   for (const c of changes) (by.get(c.trackId) ?? by.set(c.trackId, []).get(c.trackId)!).push(c);
   const fixed = tracks.filter((t) => by.has(t.id)).map((t) => applyChanges(t, by.get(t.id)!));
-  return toRekordboxXml([{ name: '태그 정리', trackIds: fixed.map((t) => t.id) }], fixed, { sourcePlatform, folder: 'Crate reader' });
+  return { playlists: [{ name: '태그 정리', trackIds: fixed.map((t) => t.id) }], tracks: new Map(fixed.map((t) => [t.id, t])) };
+}
+
+export function tidyToRekordboxXml(tracks: Track[], changes: Change[], sourcePlatform: Platform) {
+  const { playlists, tracks: fixed } = tidyExport(tracks, changes);
+  return toRekordboxXml(playlists, fixed, { sourcePlatform, folder: 'Crate reader' });
 }
 
 /** 변경 목록 CSV(엑셀에서 열리도록 BOM 포함) */

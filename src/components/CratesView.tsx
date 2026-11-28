@@ -18,8 +18,8 @@ import {
   type Rule,
   type SortKey,
 } from '../lib/crates';
-import { cratesToRekordboxXml, cratesToZip, type CrateOut } from '../lib/crates/export';
-import { downloadText, safeFileName, toM3u8, toRekordboxXml } from '../lib/export';
+import type { ExportJob } from '../lib/export/formats';
+import { ExportButtons } from './ExportButtons';
 import { FAMILIES, genreFamily, type FamilyId } from '../lib/genre/families';
 import { energyLabel } from '../lib/harmony/energy';
 import type { ParsedLibrary, Track } from '../lib/library/types';
@@ -29,21 +29,12 @@ import { EmptyLibrary, TrackLine } from './common';
 const PAGE = 60;
 const MY = '내 크레이트';
 
-function download(name: string, data: Uint8Array, mime: string) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: mime }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
-
 export function CratesView({ library, onLoadSample }: { library: ParsedLibrary | undefined; onLoadSample: () => void }) {
   const [mine, setMine] = useState<CrateDef[]>([]);
   const loaded = useRef(false);
   const [selId, setSelId] = useState<string>();
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Set<string>>(new Set([MY, '장르']));
-  const [note, setNote] = useState<string>();
   const detailRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -87,7 +78,6 @@ export function CratesView({ library, onLoadSample }: { library: ParsedLibrary |
 
   const select = (id: string) => {
     setSelId(id);
-    setNote(undefined);
     // 좁은 화면에서는 목록 아래에 있는 상세로 내려간다
     if (window.matchMedia('(max-width: 860px)').matches) requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
@@ -109,22 +99,17 @@ export function CratesView({ library, onLoadSample }: { library: ParsedLibrary |
       return n;
     });
 
-  const outs = (): CrateOut[] =>
-    all.filter((c) => checked.has(c.def.id)).map((c) => ({ name: c.def.name, group: c.def.group ?? MY, tracks: c.tracks }));
-
-  const exportChecked = (kind: 'zip' | 'xml') => {
-    const o = outs();
-    if (kind === 'zip') {
-      const r = cratesToZip(o);
-      if (!r.files) return setNote('파일 경로가 있는 곡이 없어서 내보낼 수 없어요.');
-      download('smart-crates.zip', r.zip, 'application/zip');
-      setNote(`크레이트 ${r.files}개를 m3u8로 묶었어요${r.skippedNoLocation ? ` (경로 없는 곡 ${r.skippedNoLocation}개 제외)` : ''}.`);
-    } else {
-      const r = cratesToRekordboxXml(o, library.platform);
-      if (!r.written) return setNote('파일 경로가 있는 곡이 없어서 내보낼 수 없어요.');
-      downloadText('smart-crates.xml', r.text, 'application/xml');
-      setNote(`크레이트 ${o.length}개(곡 ${r.written}개)를 Rekordbox XML의 "Smart crates" 폴더로 내보냈어요.`);
-    }
+  const batchJob = (): ExportJob => {
+    const picked = all.filter((c) => checked.has(c.def.id));
+    const tracks = new Map<string, Track>();
+    for (const c of picked) for (const t of c.tracks) tracks.set(t.id, t);
+    return {
+      baseName: 'smart-crates',
+      playlists: picked.map((c) => ({ name: c.def.name, trackIds: c.tracks.map((t) => t.id), path: [c.def.group ?? MY] })),
+      tracks,
+      sourcePlatform: library.platform,
+      folder: 'Smart crates',
+    };
   };
 
   return (
@@ -132,21 +117,17 @@ export function CratesView({ library, onLoadSample }: { library: ParsedLibrary |
       <Head />
 
       <section className="cr-bar">
-        <span className="muted small">
-          {checked.size ? `선택한 크레이트 ${checked.size}개를` : '왼쪽에서 체크한 크레이트를 한 번에'}
-        </span>
-        <button className="ghost sm" disabled={!checked.size} onClick={() => exportChecked('zip')}>
-          m3u8 묶음(ZIP)
-        </button>
-        <button className="ghost sm" disabled={!checked.size} onClick={() => exportChecked('xml')}>
-          Rekordbox XML
-        </button>
+        <ExportButtons
+          job={batchJob}
+          platform={library.platform}
+          disabled={!checked.size}
+          label={checked.size ? `선택한 크레이트 ${checked.size}개를` : '왼쪽에서 체크한 크레이트를 한 번에'}
+        />
         {checked.size > 0 && (
           <button className="link small" onClick={() => setChecked(new Set())}>
             선택 해제
           </button>
         )}
-        {note && <span className="muted small cr-note">{note}</span>}
       </section>
 
       <div className="cr-grid">
@@ -258,20 +239,17 @@ function Detail({
 }) {
   const { def, tracks } = crate;
   const [limit, setLimit] = useState(PAGE);
-  const [note, setNote] = useState<string>();
   // 항상 최신 정의에 덮어쓴다(빠르게 여러 번 바꿔도 앞의 변경이 사라지지 않게)
   const set = (p: Partial<CrateDef> | ((d: CrateDef) => Partial<CrateDef>)) => onChange((d) => ({ ...d, ...(typeof p === 'function' ? p(d) : p) }));
   const setRule = (i: number, fn: (r: Rule) => Rule) => set((d) => ({ rules: d.rules.map((x, k) => (k === i ? fn(x) : x)) }));
 
-  const doExport = (kind: 'm3u8' | 'xml') => {
-    const r =
-      kind === 'm3u8'
-        ? toM3u8(def.name, tracks)
-        : toRekordboxXml([{ name: def.name, trackIds: tracks.map((t) => t.id), path: [def.group ?? MY] }], tracks, { sourcePlatform: library.platform, folder: 'Smart crates' });
-    if (!r.written) return setNote('파일 경로가 있는 곡이 없어서 내보낼 수 없어요.');
-    downloadText(`${safeFileName(def.name)}.${kind === 'm3u8' ? 'm3u8' : 'xml'}`, r.text, kind === 'm3u8' ? 'audio/x-mpegurl' : 'application/xml');
-    setNote(`${r.written}곡을 내보냈어요${r.skippedNoLocation ? ` (경로 없는 ${r.skippedNoLocation}곡 제외)` : ''}.`);
-  };
+  const exportJob = (): ExportJob => ({
+    baseName: def.name,
+    playlists: [{ name: def.name, trackIds: tracks.map((t) => t.id), path: [def.group ?? MY] }],
+    tracks: new Map(tracks.map((t) => [t.id, t])),
+    sourcePlatform: library.platform,
+    folder: 'Smart crates',
+  });
 
   const side = (t: Track) => {
     switch (def.sort) {
@@ -373,14 +351,8 @@ function Detail({
         </div>
       )}
 
+      <ExportButtons job={exportJob} platform={library.platform} disabled={!tracks.length} label="이 크레이트를:" />
       <div className="gig-actions">
-        <span className="muted small">이 크레이트를:</span>
-        <button className="ghost sm" onClick={() => doExport('m3u8')} disabled={!tracks.length}>
-          m3u8
-        </button>
-        <button className="ghost sm" onClick={() => doExport('xml')} disabled={!tracks.length}>
-          Rekordbox XML
-        </button>
         {mine ? (
           <button className="ghost sm cr-del" onClick={onDelete}>
             크레이트 삭제
@@ -391,7 +363,6 @@ function Detail({
           </button>
         )}
       </div>
-      {note && <p className="muted small gig-note">{note}</p>}
 
       {tracks.length ? (
         <ol className="cr-tracks">

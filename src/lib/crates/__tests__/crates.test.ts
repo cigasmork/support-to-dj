@@ -3,7 +3,7 @@ import { parseLibraryFiles } from '../../library';
 import { sampleRekordboxXml } from '../../library/sample';
 import type { ParsedLibrary, Track } from '../../library/types';
 import { autoCrates, CAMELOT_ORDER, describeRule, evalCrate, makeContext, type CrateDef, type Rule } from '../index';
-import { cratesToRekordboxXml, cratesToZip } from '../export';
+import { buildExport, type ExportJob } from '../../export/formats';
 
 const NOW = Date.parse('2026-11-28T12:00:00Z');
 const t = (id: string, p: Partial<Track> = {}): Track => ({ id, title: `T${id}`, artist: 'A', cues: [], beatgrid: [], location: `/m/${id}.mp3`, ...p });
@@ -105,14 +105,22 @@ describe('자동 크레이트와 내보내기', () => {
 
   it('ZIP과 폴더 있는 Rekordbox XML', () => {
     const picks = autos.filter((a) => a.def.group === '에너지' || a.def.id === 'auto:format:lossless');
-    const outs = picks.map((a) => ({ name: a.def.name, group: a.def.group, tracks: a.tracks }));
-    const z = cratesToZip([...outs, { name: outs[0].name, group: outs[0].group, tracks: outs[0].tracks }]);
-    expect(z.files).toBe(outs.length + 1);
-    const text = new TextDecoder().decode(z.zip);
+    const all = new Map(sample.tracks.map((x) => [x.id, x]));
+    const job = (extra: { name: string; trackIds: string[]; path?: string[] }[] = []): ExportJob => ({
+      baseName: 'smart-crates',
+      playlists: [...picks.map((a) => ({ name: a.def.name, trackIds: a.tracks.map((x) => x.id), path: [a.def.group!] })), ...extra],
+      tracks: all,
+      sourcePlatform: 'rekordbox',
+      folder: 'Smart crates',
+    });
+    const outs = picks.map((a) => ({ group: a.def.group }));
+    const first = job().playlists[0];
+    const z = buildExport('m3u8', job([{ ...first }]));
+    const text = new TextDecoder().decode(z.data as Uint8Array);
     expect(text).toContain('에너지/');
     expect(text).toContain(' (2).m3u8');
 
-    const x = cratesToRekordboxXml(outs, 'rekordbox');
+    const x = { text: buildExport('rekordbox', job()).data as string };
     const back = parseLibraryFiles([{ name: 'o.xml', bytes: new TextEncoder().encode(x.text) }]);
     expect(back.playlists).toHaveLength(outs.length);
     const energy = back.playlists.filter((p) => p.path.join('/') === 'Smart crates/에너지');

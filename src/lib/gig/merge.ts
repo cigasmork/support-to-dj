@@ -232,19 +232,23 @@ export function describePlan(p: MergePlan, byId: Map<string, Track>): PlanLine[]
  * 합친 결과를 Rekordbox XML로. "남길 파일(합침)"과 "지울 후보" 두 플레이리스트를 만든다.
  * Rekordbox에서 남길 파일 플레이리스트를 컬렉션으로 가져오면 같은 경로의 곡 정보가 갱신된다.
  */
-export function mergesToRekordboxXml(plans: MergePlan[], tracks: Track[], sourcePlatform: Platform, scopeName: string) {
-  const byId = new Map(tracks.map((t) => [t.id, t]));
+export function mergeExport(plans: MergePlan[], tracks: Track[] | Map<string, Track>, scopeName: string) {
+  const byId = new Map(tracks instanceof Map ? tracks : tracks.map((t) => [t.id, t]));
   for (const p of plans) byId.set(p.keepId, p.merged);
   const keep = plans.filter((p) => p.changed).map((p) => p.keepId);
   const del = plans.flatMap((p) => p.donorIds);
-  return toRekordboxXml(
-    [
+  return {
+    playlists: [
       { name: `${scopeName} · 남길 파일 (큐·태그 합침)`, trackIds: keep },
       { name: `${scopeName} · 지울 후보`, trackIds: del },
     ],
-    byId,
-    { sourcePlatform, folder: 'Gig check' },
-  );
+    tracks: byId,
+  };
+}
+
+export function mergesToRekordboxXml(plans: MergePlan[], tracks: Track[], sourcePlatform: Platform, scopeName: string) {
+  const { playlists, tracks: byId } = mergeExport(plans, tracks, scopeName);
+  return toRekordboxXml(playlists, byId, { sourcePlatform, folder: 'Gig check' });
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;

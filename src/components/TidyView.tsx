@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { downloadText } from '../lib/export';
+import type { ExportJob } from '../lib/export/formats';
+import { ExportButtons } from './ExportButtons';
 import type { ParsedLibrary, Track } from '../lib/library/types';
 import {
   changeKey,
@@ -11,7 +13,7 @@ import {
   RULE_ORDER,
   RULES,
   tidyLibrary,
-  tidyToRekordboxXml,
+  tidyExport,
   type Change,
   type TidyRule,
 } from '../lib/tidy';
@@ -86,14 +88,7 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
       return n;
     });
 
-  const doXml = () => {
-    const r = tidyToRekordboxXml(library.tracks, chosen, library.platform);
-    if (!r.written) return setNote('파일 경로가 있는 곡이 없어서 내보낼 수 없어요.');
-    downloadText('태그 정리.xml', r.text, 'application/xml');
-    setNote(
-      `${r.written}곡을 내보냈어요${r.skippedNoLocation ? ` (경로 없는 ${r.skippedNoLocation}곡 제외)` : ''}. Rekordbox › 환경설정 › 고급 › rekordbox xml에서 이 파일을 고르고, "rekordbox xml › Crate reader › 태그 정리"를 컬렉션으로 가져오면 태그가 바뀌어요. 먼저 몇 곡으로 시험해 보세요.`,
-    );
-  };
+  const exportJob = (): ExportJob => ({ baseName: '태그 정리', ...tidyExport(library.tracks, chosen), sourcePlatform: library.platform, folder: 'Crate reader' });
   const doCsv = () => {
     downloadText('태그 정리.csv', changesToCsv(library.tracks, chosen), 'text/csv');
     setNote(`변경 ${chosen.length}칸을 CSV로 내려받았어요. 엑셀에서 열어 확인하거나 다른 태그 편집기에서 참고하세요.`);
@@ -177,12 +172,13 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
       )}
 
       <section className="cr-bar td-bar">
-        <span className="small">
-          <b className="num">{chosenTracks}</b>곡 <b className="num">{chosen.length}</b>칸을 바꿔서
-        </span>
-        <button className="ghost sm" disabled={!chosen.length} onClick={doXml}>
-          Rekordbox XML
-        </button>
+        <ExportButtons
+          job={exportJob}
+          platform={library.platform}
+          formats={['rekordbox', 'traktor']}
+          disabled={!chosen.length}
+          label={`${chosenTracks}곡 ${chosen.length}칸을 바꿔서`}
+        />
         <button className="ghost sm" disabled={!chosen.length} onClick={doCsv}>
           변경 목록 CSV
         </button>

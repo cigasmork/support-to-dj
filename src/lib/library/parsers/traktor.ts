@@ -128,6 +128,7 @@ export function parseTraktor(root: XmlNode, opts: ResolvedOptions): ParsedLibrar
       playCount: toInt(info.PLAYCOUNT),
       rating: ratingFrom255(toInt(info.RANKING)),
       location,
+      ...(loc?.attrs.VOLUME && !/^[A-Za-z]:$/.test(loc.attrs.VOLUME) ? { volume: loc.attrs.VOLUME } : {}),
       cues,
       beatgrid,
     });

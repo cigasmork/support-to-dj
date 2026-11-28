@@ -784,3 +784,30 @@ tr.sub p {
     overflow-x: auto;
   }
 }
+
+/* 공통 내보내기 버튼 */
+.xp {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.xp-note {
+  margin: 0;
+  line-height: 1.55;
+}
+.xp-note p {
+  margin: 0 0 4px;
+}
+.xp-warn {
+  color: var(--warn);
+}
+.xp-vol input {
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px 8px;
+  width: 150px;
+}

@@ -1,5 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { downloadText, safeFileName, toM3u8, toRekordboxXml } from '../lib/export';
+import { downloadText, safeFileName } from '../lib/export';
+import type { ExportJob } from '../lib/export/formats';
+import { ExportButtons } from './ExportButtons';
 import { storeLinks } from '../lib/gig/guides';
 import type { ParsedLibrary, Track } from '../lib/library/types';
 import { buildIndex, matchList, missingText, parseList, STATUS_LABEL, type MatchResult, type MatchStatus } from '../lib/match';
@@ -87,16 +89,13 @@ export function MatchView({ library, onLoadSample }: { library: ParsedLibrary | 
   const shown = filter === 'all' ? results : results.filter((r) => r.status === filter);
   const missing = missingText(results);
 
-  const doExport = (kind: 'm3u8' | 'xml') => {
-    const byId = new Map(library.tracks.map((t) => [t.id, t]));
-    const r =
-      kind === 'm3u8'
-        ? toM3u8(name, picked)
-        : toRekordboxXml([{ name, trackIds: picked.map((t) => t.id) }], byId, { sourcePlatform: library.platform, folder: '목록 매칭' });
-    if (!r.written) return setNote('파일 경로가 있는 곡이 없어서 내보낼 수 없어요.');
-    downloadText(`${safeFileName(name)}.${kind === 'm3u8' ? 'm3u8' : 'xml'}`, r.text, kind === 'm3u8' ? 'audio/x-mpegurl' : 'application/xml');
-    setNote(`${r.written}곡을 내보냈어요${r.skippedNoLocation ? ` (경로 없는 ${r.skippedNoLocation}곡 제외)` : ''}.`);
-  };
+  const exportJob = (): ExportJob => ({
+    baseName: name,
+    playlists: [{ name, trackIds: picked.map((t) => t.id) }],
+    tracks: new Map(picked.map((t) => [t.id, t])),
+    sourcePlatform: library.platform,
+    folder: '목록 매칭',
+  });
 
   const copyMissing = async () => {
     try {
@@ -184,14 +183,8 @@ export function MatchView({ library, onLoadSample }: { library: ParsedLibrary | 
               <span className="kw-label">플레이리스트 이름</span>
               <input value={name} onChange={(e) => setName(e.target.value)} />
             </label>
+            <ExportButtons job={exportJob} platform={library.platform} disabled={!picked.length} label={`체크한 ${picked.length}곡을:`} />
             <div className="gig-actions">
-              <span className="muted small">체크한 {picked.length}곡을:</span>
-              <button className="ghost sm" onClick={() => doExport('m3u8')} disabled={!picked.length}>
-                m3u8
-              </button>
-              <button className="ghost sm" onClick={() => doExport('xml')} disabled={!picked.length}>
-                Rekordbox XML
-              </button>
               <button className="ghost sm" onClick={copyMissing} disabled={!counts.missing}>
                 없는 곡 {counts.missing}개 복사
               </button>

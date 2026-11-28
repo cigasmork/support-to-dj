@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { downloadText, safeFileName, toM3u8, toRekordboxXml } from '../lib/export';
 import { CHECK_ORDER, CHECKS, issueKey, median, runChecks, type CheckId, type Issue, type Severity } from '../lib/gig/checks';
 import { guideFor, storeLinks } from '../lib/gig/guides';
-import { describePlan, mergesToRekordboxXml, planMerge, type MergePlan } from '../lib/gig/merge';
+import { describePlan, mergeExport, planMerge, type MergePlan } from '../lib/gig/merge';
+import type { ExportJob } from '../lib/export/formats';
+import { ExportButtons } from './ExportButtons';
 import { scoreReport, type CheckSummary } from '../lib/gig/score';
 import { PLATFORM_LABEL, type ParsedLibrary, type Track } from '../lib/library/types';
 import { EmptyLibrary, TrackLine } from './common';
@@ -202,7 +203,6 @@ function CheckCard({
   const meta = CHECKS[c.id];
   const [limit, setLimit] = useState(PAGE);
   const [showFixed, setShowFixed] = useState(false);
-  const [note, setNote] = useState<string>();
   const isDup = c.id === 'duplicate';
 
   // 자주 트는 곡부터 고치도록 재생 수 순. 중복은 그룹끼리 모으고, 그룹은 재생 수 합 순.
@@ -253,34 +253,19 @@ function CheckCard({
     return { groups, hot, mem, tags, otherEdit };
   }, [plans]);
 
-  const exportMerged = () => {
-    const list = [...plans.values()];
-    const r = mergesToRekordboxXml(list, [...byId.values()], library.platform, scopeName);
-    if (!r.written) return setNote('파일 경로가 있는 곡이 없어서 내보낼 수 없어요.');
-    downloadText(`${safeFileName(`${scopeName} · 중복 정리`)}.xml`, r.text, 'application/xml');
-    setNote(
-      `${r.written}곡을 내보냈어요. Rekordbox › 환경설정 › 고급 › rekordbox xml에서 이 파일을 고른 뒤, 왼쪽 "rekordbox xml › Gig check"의 "남길 파일" 플레이리스트를 컬렉션으로 가져오세요. 큐가 들어간 걸 확인한 다음 "지울 후보"를 정리하면 됩니다.`,
-    );
+  const mergeJob = (): ExportJob => {
+    const m = mergeExport([...plans.values()], byId, scopeName);
+    return { baseName: `${scopeName} · 중복 정리`, playlists: m.playlists, tracks: m.tracks, sourcePlatform: library.platform, folder: 'Gig check' };
   };
 
   const exportName = `${scopeName} · ${isDup ? '중복 지울 후보' : meta.label}`;
-  const doExport = (kind: 'm3u8' | 'xml') => {
-    const tracks = exportIds.map((id) => byId.get(id)!).filter(Boolean);
-    const r =
-      kind === 'm3u8'
-        ? toM3u8(exportName, tracks)
-        : toRekordboxXml([{ name: exportName, trackIds: exportIds }], byId, { sourcePlatform: library.platform, folder: 'Gig check' });
-    if (!r.written) {
-      setNote('파일 경로가 있는 곡이 없어서 내보낼 수 없어요.');
-      return;
-    }
-    downloadText(`${safeFileName(exportName)}.${kind === 'm3u8' ? 'm3u8' : 'xml'}`, r.text, kind === 'm3u8' ? 'audio/x-mpegurl' : 'application/xml');
-    setNote(
-      `${r.written}곡을 내보냈어요${r.skippedNoLocation ? ` (경로 없는 ${r.skippedNoLocation}곡 제외)` : ''}.` +
-        (kind === 'xml' ? ' Rekordbox › 환경설정 › 고급 › rekordbox xml에서 이 파일을 고르면 왼쪽 "rekordbox xml" 아래에 보여요.' : ''),
-    );
-  };
-
+  const exportJob = (): ExportJob => ({
+    baseName: exportName,
+    playlists: [{ name: exportName, trackIds: exportIds }],
+    tracks: byId,
+    sourcePlatform: library.platform,
+    folder: 'Gig check',
+  });
   const guide = guideFor(c.id, library.platform);
   let lastGroup: string | undefined;
 
@@ -311,14 +296,13 @@ function CheckCard({
           </div>
         )}
 
+        <ExportButtons
+          job={exportJob}
+          platform={library.platform}
+          disabled={!exportIds.length}
+          label={`${isDup ? `지울 후보 ${exportIds.length}곡` : `${exportIds.length}곡`}을 플레이리스트로:`}
+        />
         <div className="gig-actions">
-          <span className="muted small">{isDup ? `지울 후보 ${exportIds.length}곡` : `${exportIds.length}곡`}을 플레이리스트로:</span>
-          <button className="ghost sm" onClick={() => doExport('m3u8')} disabled={!exportIds.length}>
-            m3u8
-          </button>
-          <button className="ghost sm" onClick={() => doExport('xml')} disabled={!exportIds.length}>
-            Rekordbox XML
-          </button>
           {c.fixed.length > 0 && (
             <label className="gig-showfixed small">
               <input type="checkbox" checked={showFixed} onChange={(e) => setShowFixed(e.target.checked)} /> 고친 것도 보기
@@ -343,16 +327,10 @@ function CheckCard({
               {mergeSum.otherEdit > 0 && <span className="muted"> 길이가 다른 편집본(Extended 등) {mergeSum.otherEdit}묶음은 큐 위치가 맞지 않아 큐를 옮기지 않아요.</span>}
             </p>
             {mergeSum.groups > 0 && (
-              <div className="gig-actions">
-                <button className="ghost sm" onClick={exportMerged}>
-                  합친 Rekordbox XML 내려받기
-                </button>
-                {library.platform !== 'rekordbox' && <span className="muted small">지금은 Rekordbox XML로만 내보낼 수 있어요.</span>}
-              </div>
+              <ExportButtons job={mergeJob} platform={library.platform} formats={['rekordbox', 'traktor']} label="합친 결과를:" />
             )}
           </div>
         )}
-        {note && <p className="muted small gig-note">{note}</p>}
 
         <ol className="gig-list">
           {rows.slice(0, limit).map((i) => {

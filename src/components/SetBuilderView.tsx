@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { downloadText, safeFileName, toM3u8, toRekordboxXml } from '../lib/export';
+import { downloadText, safeFileName } from '../lib/export';
+import type { ExportJob } from '../lib/export/formats';
+import { ExportButtons } from './ExportButtons';
 import { FAMILIES, genreFamily, type FamilyId } from '../lib/genre/families';
 import { computeEnergies, energyLabel } from '../lib/harmony/energy';
 import type { ParsedLibrary, Track } from '../lib/library/types';
@@ -165,14 +167,13 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
   const pickPreset = (id: PresetId) => set({ preset: id, points: presetPoints(id) });
 
   const setName = `Set ${s.minutes}분 ${s.preset === 'custom' ? '직접 그린 곡선' : PRESETS[s.preset].label}`;
-  const exportAs = (kind: 'm3u8' | 'xml') => {
-    const list = slots.map((x) => x.track);
-    const r =
-      kind === 'm3u8'
-        ? toM3u8(setName, list)
-        : toRekordboxXml([{ name: setName, trackIds: list.map((t) => t.id) }], byId, { sourcePlatform: library.platform, folder: 'Set builder' });
-    downloadText(`${safeFileName(setName)}.${kind === 'm3u8' ? 'm3u8' : 'xml'}`, r.text, kind === 'm3u8' ? 'audio/x-mpegurl' : 'application/xml');
-  };
+  const exportJob = (): ExportJob => ({
+    baseName: setName,
+    playlists: [{ name: setName, trackIds: slots.map((x) => x.track.id) }],
+    tracks: byId,
+    sourcePlatform: library.platform,
+    folder: 'Set builder',
+  });
   const starts = slots.reduce<number[]>((acc, _x, i) => [...acc, i === 0 ? 0 : acc[i - 1] + (slots[i - 1].track.durationSec ?? result!.avgTrackSec) * 0.65], []);
   const copyList = async () => {
     const text = slots
@@ -339,16 +340,11 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
           <button className="btn-acc" onClick={() => set({ seed: s.seed + 1 })} disabled={build.status === 'building'}>
             {build.status === 'building' ? '만드는 중…' : '다시 뽑기'}
           </button>
-          <button className="ghost" onClick={() => exportAs('m3u8')} disabled={!slots.length}>
-            m3u8
-          </button>
-          <button className="ghost" onClick={() => exportAs('xml')} disabled={!slots.length}>
-            Rekordbox XML
-          </button>
           <button className="ghost" onClick={copyList} disabled={!slots.length}>
             {copied ? '복사했어요 ✓' : '트랙리스트 복사'}
           </button>
         </div>
+        <ExportButtons job={exportJob} platform={library.platform} disabled={!slots.length} label="내보내기:" />
       </section>
 
       {(result?.warnings.length || s.excluded.length > 0) && (
