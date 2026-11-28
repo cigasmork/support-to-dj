@@ -1,0 +1,271 @@
+import { useMemo, useState } from 'react';
+import { downloadText } from '../lib/export';
+import type { ParsedLibrary, Track } from '../lib/library/types';
+import {
+  changeKey,
+  changesToCsv,
+  familyLabel,
+  familyMap,
+  FIELD_LABEL,
+  genreRows,
+  RULE_ORDER,
+  RULES,
+  tidyLibrary,
+  tidyToRekordboxXml,
+  type Change,
+  type TidyRule,
+} from '../lib/tidy';
+import { EmptyLibrary, TrackLine } from './common';
+
+const PAGE = 40;
+
+export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | undefined; onLoadSample: () => void }) {
+  const [rules, setRules] = useState<Set<TidyRule>>(() => new Set(RULE_ORDER.filter((r) => RULES[r].on)));
+  const rows = useMemo(() => (library ? genreRows(library.tracks) : []), [library]);
+  // 장르 표: 표기 → 바꿀 이름. 처음엔 같은 묶음의 대표 표기
+  const [genreTo, setGenreTo] = useState<Map<string, string> | undefined>();
+  const genreMap = useMemo(() => genreTo ?? new Map(rows.map((r) => [r.raw, r.suggested])), [genreTo, rows]);
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [filter, setFilter] = useState<TidyRule | 'all'>('all');
+  const [limit, setLimit] = useState(PAGE);
+  const [note, setNote] = useState<string>();
+
+  const changes = useMemo(() => (library ? tidyLibrary(library.tracks, { rules, genreMap }) : []), [library, rules, genreMap]);
+  const byId = useMemo(() => new Map(library?.tracks.map((t) => [t.id, t]) ?? []), [library]);
+
+  // 규칙별 개수(지금 켜진 규칙 기준, 한 칸에 여러 규칙이면 각각 센다)
+  const perRule = useMemo(() => {
+    const m = new Map<TidyRule, number>();
+    for (const c of changes) for (const r of c.rules) m.set(r, (m.get(r) ?? 0) + 1);
+    return m;
+  }, [changes]);
+  // 꺼진 규칙은 켰을 때 몇 칸이 바뀌는지 미리 보여 준다
+  const potential = useMemo(() => {
+    if (!library) return new Map<TidyRule, number>();
+    const m = new Map<TidyRule, number>();
+    for (const r of RULE_ORDER) {
+      if (rules.has(r)) continue;
+      m.set(r, tidyLibrary(library.tracks, { rules: new Set([r]), genreMap }).length);
+    }
+    return m;
+  }, [library, rules, genreMap]);
+
+  const grouped = useMemo(() => {
+    const list = filter === 'all' ? changes : changes.filter((c) => c.rules.includes(filter));
+    const m = new Map<string, Change[]>();
+    for (const c of list) (m.get(c.trackId) ?? m.set(c.trackId, []).get(c.trackId)!).push(c);
+    return [...m.entries()];
+  }, [changes, filter]);
+
+  const chosen = changes.filter((c) => !off.has(changeKey(c)));
+  const chosenTracks = new Set(chosen.map((c) => c.trackId)).size;
+
+  if (!library) {
+    return (
+      <main className="kw tidy">
+        <Head />
+        <EmptyLibrary message="정리할 라이브러리를 먼저 넣어 주세요." onLoadSample={onLoadSample} />
+      </main>
+    );
+  }
+
+  const toggleRule = (r: TidyRule) =>
+    setRules((s) => {
+      const n = new Set(s);
+      if (n.has(r)) n.delete(r);
+      else n.add(r);
+      return n;
+    });
+  const toggleOff = (keys: string[], value: boolean) =>
+    setOff((s) => {
+      const n = new Set(s);
+      for (const k of keys) {
+        if (value) n.delete(k);
+        else n.add(k);
+      }
+      return n;
+    });
+
+  const doXml = () => {
+    const r = tidyToRekordboxXml(library.tracks, chosen, library.platform);
+    if (!r.written) return setNote('파일 경로가 있는 곡이 없어서 내보낼 수 없어요.');
+    downloadText('태그 정리.xml', r.text, 'application/xml');
+    setNote(
+      `${r.written}곡을 내보냈어요${r.skippedNoLocation ? ` (경로 없는 ${r.skippedNoLocation}곡 제외)` : ''}. Rekordbox › 환경설정 › 고급 › rekordbox xml에서 이 파일을 고르고, "rekordbox xml › Crate reader › 태그 정리"를 컬렉션으로 가져오면 태그가 바뀌어요. 먼저 몇 곡으로 시험해 보세요.`,
+    );
+  };
+  const doCsv = () => {
+    downloadText('태그 정리.csv', changesToCsv(library.tracks, chosen), 'text/csv');
+    setNote(`변경 ${chosen.length}칸을 CSV로 내려받았어요. 엑셀에서 열어 확인하거나 다른 태그 편집기에서 참고하세요.`);
+  };
+
+  const changedGenres = rows.filter((r) => (genreMap.get(r.raw) ?? r.raw) !== r.raw).length;
+
+  return (
+    <main className="kw tidy">
+      <Head />
+
+      <section className="td-rules" aria-label="정리 규칙">
+        {RULE_ORDER.map((r) => {
+          const n = rules.has(r) ? (perRule.get(r) ?? 0) : (potential.get(r) ?? 0);
+          return (
+            <label key={r} className={`td-rule${rules.has(r) ? ' on' : ''}`}>
+              <input type="checkbox" checked={rules.has(r)} onChange={() => toggleRule(r)} />
+              <span className="td-rule-text">
+                <b>
+                  {RULES[r].label} <span className={`num small ${n ? 'td-n' : 'muted'}`}>{rules.has(r) ? n : `켜면 ${n}`}</span>
+                </b>
+                <span className="muted small">{RULES[r].desc}</span>
+              </span>
+            </label>
+          );
+        })}
+      </section>
+
+      {rules.has('genre') && rows.length > 0 && (
+        <details className="td-genres">
+          <summary>
+            <b>장르 표</b> <span className="muted small">장르 {rows.length}종 · 바뀌는 표기 {changedGenres}종</span>
+          </summary>
+          <div className="td-genre-actions">
+            <button className="ghost sm" onClick={() => setGenreTo(undefined)}>
+              같은 장르 표기만 통일(기본)
+            </button>
+            <button className="ghost sm" onClick={() => setGenreTo(familyMap(rows))}>
+              장르군 대표 이름으로 묶기
+            </button>
+            <button className="ghost sm" onClick={() => setGenreTo(new Map(rows.map((r) => [r.raw, r.raw])))}>
+              장르는 그대로
+            </button>
+          </div>
+          <p className="muted small">"장르군 대표 이름으로 묶기"는 Minimal → Techno처럼 세부 장르를 큰 장르로 합쳐요. 바꿀 이름은 칸에서 직접 고칠 수 있어요.</p>
+          <table className="td-gtable">
+            <thead>
+              <tr>
+                <th>지금 표기</th>
+                <th className="num">곡</th>
+                <th>장르군</th>
+                <th>바꿀 이름</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const to = genreMap.get(r.raw) ?? r.raw;
+                return (
+                  <tr key={r.raw} className={to !== r.raw ? 'chg' : ''}>
+                    <td>
+                      <code>{r.raw}</code>
+                    </td>
+                    <td className="num">{r.count}</td>
+                    <td className="muted small">{r.family ? familyLabel(r.family) : '–'}</td>
+                    <td>
+                      <input
+                        value={to}
+                        aria-label={`${r.raw} 바꿀 이름`}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setGenreTo((prev) => new Map(prev ?? rows.map((x) => [x.raw, x.suggested])).set(r.raw, v));
+                        }}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </details>
+      )}
+
+      <section className="cr-bar td-bar">
+        <span className="small">
+          <b className="num">{chosenTracks}</b>곡 <b className="num">{chosen.length}</b>칸을 바꿔서
+        </span>
+        <button className="ghost sm" disabled={!chosen.length} onClick={doXml}>
+          Rekordbox XML
+        </button>
+        <button className="ghost sm" disabled={!chosen.length} onClick={doCsv}>
+          변경 목록 CSV
+        </button>
+        {off.size > 0 && (
+          <button className="link small" onClick={() => setOff(new Set())}>
+            뺀 것 {off.size}칸 다시 넣기
+          </button>
+        )}
+        {note && <span className="muted small cr-note">{note}</span>}
+      </section>
+
+      {changes.length > 0 ? (
+        <>
+          <section className="match-summary" aria-label="규칙으로 거르기">
+            <button className={`match-chip${filter === 'all' ? ' on' : ''}`} onClick={() => setFilter('all')}>
+              전체 <b className="num">{new Set(changes.map((c) => c.trackId)).size}</b>곡
+            </button>
+            {RULE_ORDER.filter((r) => perRule.get(r)).map((r) => (
+              <button key={r} className={`match-chip${filter === r ? ' on' : ''}`} onClick={() => setFilter(filter === r ? 'all' : r)}>
+                {RULES[r].label} <b className="num">{perRule.get(r)}</b>
+              </button>
+            ))}
+          </section>
+
+          <ol className="td-list">
+            {grouped.slice(0, limit).map(([id, list]) => (
+              <TrackChanges key={id} track={byId.get(id)!} changes={list} off={off} onToggle={toggleOff} />
+            ))}
+          </ol>
+          {grouped.length > limit && (
+            <button className="ghost sm" onClick={() => setLimit((l) => l + PAGE * 3)}>
+              {Math.min(PAGE * 3, grouped.length - limit)}곡 더 보기
+            </button>
+          )}
+        </>
+      ) : (
+        <p className="muted">켜진 규칙으로 바꿀 태그가 없어요. 깔끔하네요!</p>
+      )}
+    </main>
+  );
+}
+
+function TrackChanges({ track, changes, off, onToggle }: { track: Track; changes: Change[]; off: Set<string>; onToggle: (keys: string[], value: boolean) => void }) {
+  const keys = changes.map(changeKey);
+  const allOn = keys.every((k) => !off.has(k));
+  return (
+    <li className="td-item">
+      <TrackLine track={track} sub={track.genre || undefined}>
+        <label className="gig-fix small">
+          <input type="checkbox" checked={allOn} onChange={() => onToggle(keys, !allOn)} /> 이 곡
+        </label>
+      </TrackLine>
+      <ul className="td-diffs">
+        {changes.map((c) => {
+          const k = changeKey(c);
+          const on = !off.has(k);
+          return (
+            <li key={k} className={on ? '' : 'off'}>
+              <label>
+                <input type="checkbox" checked={on} onChange={() => onToggle([k], !on)} />
+                <span className="td-field">{FIELD_LABEL[c.field]}</span>
+                <span className="td-from">{c.from || '(비어 있음)'}</span>
+                <span className="td-arrow">→</span>
+                <span className="td-to">{c.to || '(지움)'}</span>
+                <span className="td-why muted small">{c.rules.map((r) => RULES[r].label).join(' · ')}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </li>
+  );
+}
+
+function Head() {
+  return (
+    <section className="kw-head">
+      <span className="eyebrow">Tag tidy</span>
+      <h1>태그·장르 정리</h1>
+      <p className="muted">
+        홍보 문구, 트랙 번호, 전부 대문자, 깨진 글자, 제각각인 장르 표기를 찾아 고칠 내용을 미리 보여 줘요. 파일과 라이브러리는 건드리지 않고, 고른 변경만 Rekordbox
+        XML이나 CSV로 내보내요.
+      </p>
+    </section>
+  );
+}

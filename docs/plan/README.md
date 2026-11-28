@@ -16,6 +16,7 @@
 | [06-gap-analysis.md](06-gap-analysis.md) | 다른 솔루션 대비 빠진 기능과 우선순위 |
 | [07-track-matcher.md](07-track-matcher.md) | 목록 매칭: 붙여 넣은 목록을 내 라이브러리와 맞추기 |
 | [08-smart-crates.md](08-smart-crates.md) | 스마트 크레이트: 규칙으로 자동 플레이리스트 |
+| [09-tag-tidy.md](09-tag-tidy.md) | 태그·장르 정리 |
 
 테스트 음원: `node scripts/fetch-test-audio.mjs`를 실행하면 Wikimedia Commons의 자유 라이선스 음원 5곡을 `test-audio/`에 받는다(git 제외, 목록·라이선스는 `scripts/test-audio.sources.json`).
 
@@ -56,6 +57,8 @@ beatsperyear에서 확인한 것 중 계획에 반영한 것:
 | M5a | WAV → FLAC 변환 + 태그 | 완료 | – |
 | M4b | 목록 매칭(06 갭 분석 1순위) | 완료 | M1 export |
 | M4c | 스마트 크레이트(06 갭 분석 2순위) | 완료 | M1 genre·export |
+| M4d | 중복 곡 큐·태그 합치기(3순위) | 완료 | M3 |
+| M4e | 태그·장르 정리(4순위) | 완료 | M1 genre·export |
 | M5 | 오디오 기반 + LUFS 측정 + 320 체크 | M | – |
 | M6 | BPM·키 감지 + 파형 | L | M5 |
 | M7 | 오토 큐 + Rekordbox XML 큐 내보내기 | L | M5, M6, M1 export |

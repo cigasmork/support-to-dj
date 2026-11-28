@@ -39,6 +39,7 @@ interface Special {
   noGrid?: boolean;
   /** 비트그리드 첫 박 위치(초). 같은 곡이라도 파일마다(MP3 인코더 지연 등) 조금 다르다 */
   gridStart?: number;
+  comment?: string;
 }
 
 const SPECIALS: Special[] = [
@@ -65,6 +66,12 @@ const SPECIALS: Special[] = [
   // 11~12: 같은 편집본 두 파일. 남길 WAV에는 큐가 없고, 지울 MP3에 핫큐 4개(시작점이 26ms 늦음) → 큐 옮기기 예시
   { title: 'Neon Ferry', artist: 'Juna Park', genre: 'Tech House', bpm: 125, key: 'Am', secs: 388, ext: 'wav', plays: 2, added: '2025-02-10' },
   { title: 'Neon Ferry', artist: 'Juna Park', genre: 'Tech House', bpm: 125, key: 'Am', secs: 388, plays: 19, cues: 4, rating: 204, gridStart: 0.146, added: '2023-06-01' },
+  // 13~17: 태그 정리 예시(전부 대문자, 트랙 번호, 홍보 코멘트, 제목 속 아티스트·ft, 깨진 글자, 홍보 URL, 장르 표기 제각각)
+  { title: 'VELVET HORIZON (EXTENDED MIX)', artist: 'KAITO MORI', genre: 'TECH HOUSE', bpm: 126, key: 'Dm', secs: 402, plays: 4, cues: 3 },
+  { title: '03 - Glass Harbour', artist: 'Siv', genre: 'tech-house', bpm: 124, key: 'F', secs: 371, plays: 2, cues: 2, comment: 'Purchased at Beatport.com' },
+  { title: 'Siv - Night Glass ft Ines Vale', artist: 'Siv', genre: 'Techno ', bpm: 130, key: 'Bbm', secs: 398, plays: 6, cues: 4 },
+  { title: 'CafÃ© Lights (Free Download)', artist: 'RÃ¶yksopp Tribute', genre: 'Deep-House', bpm: 120, key: 'Ab', secs: 412, plays: 1 },
+  { title: 'Lower Ground (www.promo-dl.net)', artist: 'Dexa', genre: 'techno', bpm: 132, key: 'Em', secs: 355, plays: 9, cues: 4, comment: 'Energy 7' },
 ];
 
 function esc(s: string): string {
@@ -127,7 +134,7 @@ export function sampleRekordboxXml(count = 160): string {
     return (
       `<TRACK TrackID="${id}" Name="${esc(s.title)}" Artist="${esc(s.artist)}" Album="" Genre="${esc(s.genre ?? '')}" Kind="${ext.toUpperCase()} File" ` +
       `Size="${size}" TotalTime="${s.secs}" Year="2021" AverageBpm="${bpm}" DateAdded="${s.added ?? '2025-09-02'}" BitRate="${br}" ` +
-      `SampleRate="44100" Comments="" PlayCount="${s.plays ?? 3}" Rating="${s.rating ?? 0}" Location="${path}" Tonality="${s.key ?? ''}" Label="" Mix="${esc(s.mix ?? '')}">` +
+      `SampleRate="44100" Comments="${esc(s.comment ?? '')}" PlayCount="${s.plays ?? 3}" Rating="${s.rating ?? 0}" Location="${path}" Tonality="${s.key ?? ''}" Label="" Mix="${esc(s.mix ?? '')}">` +
       `${grid}${cues}</TRACK>`
     );
   });

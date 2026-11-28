@@ -7,6 +7,7 @@ import './gig.css';
 import './set.css';
 import './match.css';
 import './crates.css';
+import './tidy.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

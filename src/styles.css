@@ -83,8 +83,14 @@ h2 {
   background: radial-gradient(circle, var(--bg) 0 2px, var(--acc) 3px);
 }
 .top-note {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--mute);
+  white-space: nowrap;
+}
+@media (max-width: 1180px) {
+  .top-note {
+    display: none;
+  }
 }
 
 /* 시작 화면 */

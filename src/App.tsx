@@ -7,6 +7,7 @@ import { KeyWheelView } from './components/KeyWheelView';
 import { LibraryView } from './components/LibraryView';
 import { MatchView } from './components/MatchView';
 import { SetBuilderView } from './components/SetBuilderView';
+import { TidyView } from './components/TidyView';
 import { parseInWorker } from './lib/library/client';
 import { sampleRekordboxXml } from './lib/library/sample';
 import type { ParsedLibrary } from './lib/library/types';
@@ -26,7 +27,7 @@ type LibState =
       savedAt?: string;
     };
 
-type Route = 'library' | 'keys' | 'gig' | 'set' | 'crates' | 'match' | 'convert';
+type Route = 'library' | 'keys' | 'gig' | 'set' | 'crates' | 'match' | 'tidy' | 'convert';
 
 function routeFromHash(): Route {
   if (location.hash.startsWith('#/convert')) return 'convert';
@@ -35,6 +36,7 @@ function routeFromHash(): Route {
   if (location.hash.startsWith('#/set')) return 'set';
   if (location.hash.startsWith('#/match')) return 'match';
   if (location.hash.startsWith('#/crates')) return 'crates';
+  if (location.hash.startsWith('#/tidy')) return 'tidy';
   return 'library';
 }
 
@@ -182,17 +184,22 @@ export default function App() {
           <a href="#/match" className={route === 'match' ? 'on' : ''}>
             목록 매칭
           </a>
+          <a href="#/tidy" className={route === 'tidy' ? 'on' : ''}>
+            태그 정리
+          </a>
           <a href="#/convert" className={route === 'convert' ? 'on' : ''}>
             WAV → FLAC
           </a>
         </nav>
-        <span className="top-note">파일은 이 브라우저 안에서만 처리합니다 · 업로드 없음</span>
+        <span className="top-note" title="파일은 이 브라우저 안에서만 처리합니다. 서버로 보내지 않아요.">업로드 없음 · 브라우저에서만 처리</span>
       </header>
 
       {route === 'convert' ? (
         <ConvertView library={library} />
       ) : route === 'keys' ? (
         <KeyWheelView library={library} onLoadSample={onSample} />
+      ) : route === 'tidy' ? (
+        <TidyView library={library} onLoadSample={onSample} />
       ) : route === 'crates' ? (
         <CratesView library={library} onLoadSample={onSample} />
       ) : route === 'match' ? (

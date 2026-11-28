@@ -11,7 +11,7 @@
 | 1 | **목록 매칭** | Lexicon Track Matcher, beatsperyear Dig | "아티스트 - 제목" 목록(신청곡, 남의 트랙리스트)을 붙여 넣으면 내 라이브러리와 맞춰 보고, 가진 곡은 플레이리스트로, 없는 곡은 구매 링크로 | **완료** ([07-track-matcher.md](07-track-matcher.md)) |
 | 2 | **스마트 크레이트** | Lexicon, Serato Smart Crates, beatsperyear Crates | 장르·BPM·키·에너지·추가 시기·재생 수 규칙으로 자동 플레이리스트 | **완료** ([08-smart-crates.md](08-smart-crates.md)) |
 | 3 | **중복 곡 큐 옮기기** | Rekordcloud | 지울 후보의 핫큐·태그를 남길 파일로 합쳐 Rekordbox XML로 내보냄. 지금은 무손실 우선 규칙 때문에 핫큐 많은 MP3가 지울 후보가 될 수 있다(예시의 Velvet Window) | **완료** ([02-gig-check.md](02-gig-check.md) 추가 절) |
-| 4 | **태그·장르 정리** | Lexicon, beaTunes | 대소문자, 홍보 문구, 번호 접두어, 믹스명 분리, 깨진 글자, 장르 표기 통일(`lib/genre` 재사용) | 대기 |
+| 4 | **태그·장르 정리** | Lexicon, beaTunes | 대소문자, 홍보 문구, 번호 접두어, 믹스명 분리, 깨진 글자, 장르 표기 통일(`lib/genre` 재사용) | **완료** ([09-tag-tidy.md](09-tag-tidy.md)) |
 | 5 | **오디오 기반 에너지 레벨** | Mixed In Key, Lexicon | 지금은 장르·BPM 추정. Set builder 품질을 좌우한다 | M5/M6에 포함 |
 | 6 | **다른 앱 형식으로 쓰기** | Lexicon, DJCU | Traktor NML·Serato·VirtualDJ 쓰기(지금은 Rekordbox XML만) | 대기(NML 먼저) |
 | 7 | **전환 큐를 넣은 셋 내보내기** | DJ.Studio | Set builder의 믹스 지점을 핫큐로 넣어 Rekordbox XML로 | 대기 |
