@@ -7,6 +7,7 @@ import type { Pcm } from '../flac/types';
 import { decodeWav } from '../flac/wav';
 import { decodeAiff, isAiff } from './aiff';
 import { measureLoudness, type LoudnessResult } from './loudness';
+import { detectChords, type ChordResult } from './chords';
 import { detectKey, type KeyResult } from './key';
 import { judgeQuality, type QualityResult } from './quality';
 import { ANALYSIS_RATE, detectTempo, onsetEnvelope, resampleTo, type TempoResult } from './rhythm';
@@ -15,7 +16,7 @@ import { analyzeSpectrum, type SpectrumResult } from './spectrum';
 import { waveform3, type Waveform } from './waveform';
 
 /** 알고리즘이 바뀌면 올린다(저장된 결과를 다시 분석) */
-export const ANALYSIS_VERSION = 4;
+export const ANALYSIS_VERSION = 5;
 
 export interface DecodedAudio {
   sampleRate: number;
@@ -43,6 +44,8 @@ export interface AnalysisResult {
   /** BPM·비트그리드(짧거나 박이 없으면 undefined) */
   tempo?: TempoResult;
   key?: KeyResult;
+  /** 코드 구간과 반복 진행 */
+  chords?: ChordResult;
   /** 곡 구조·오토 큐·에너지(박을 못 찾았거나 너무 짧으면 undefined) */
   structure?: StructureResult;
   waveform: Waveform;
@@ -109,6 +112,12 @@ export function analyzeDecoded(
   const tempo = detectTempo(onsets);
   const key = detectKey(small);
   const structure = detectStructure(small, ANALYSIS_RATE, onsets, tempo, loudness.integrated);
+  const chords = detectChords(small, {
+    beatSec: tempo ? 60 / tempo.bpm : undefined,
+    firstBeatSec: tempo?.firstBeatSec,
+    downbeatSec: tempo?.downbeatSec,
+    tuningCents: key?.tuningCents,
+  });
   const container = extOf(meta.name) || 'audio';
   const kbps = durationSec > 0 ? (meta.size * 8) / durationSec / 1000 : undefined;
   // m4a는 비트레이트로 ALAC(무손실)인지 가린다
@@ -140,6 +149,7 @@ export function analyzeDecoded(
     quality,
     tempo,
     key,
+    chords,
     structure,
     waveform,
     analyzedAt: new Date().toISOString(),

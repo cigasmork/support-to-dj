@@ -552,3 +552,39 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* 코드 */
+.au-prog {
+  margin: 0;
+}
+.au-prog b {
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+.au-chords {
+  position: relative;
+  height: 22px;
+  margin-top: 2px;
+}
+.au-chord {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(255, 150, 60, 0.22);
+  border-left: 2px solid rgba(255, 150, 60, 0.9);
+  padding: 3px 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.au-chord.minor {
+  background: rgba(120, 140, 255, 0.22);
+  border-left-color: rgba(120, 140, 255, 0.9);
+}
+.au-chord.none {
+  background: transparent;
+  border-left-color: var(--line);
+}

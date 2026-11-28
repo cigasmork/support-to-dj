@@ -68,7 +68,7 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
 
   const exportCsv = () => {
     const q = (s: string | number | undefined) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-    const lines = ['파일,BPM,키,키 신뢰도,에너지(추정),구간,형식,샘플레이트,비트,kbps,길이(초),통합 LUFS,트루 피크 dBTP,LRA,차단 주파수 Hz,절벽,음질 판정,추정 음질,근거'];
+    const lines = ['파일,BPM,키,키 신뢰도,코드 진행,에너지(추정),구간,형식,샘플레이트,비트,kbps,길이(초),통합 LUFS,트루 피크 dBTP,LRA,차단 주파수 Hz,절벽,음질 판정,추정 음질,근거'];
     for (const x of done) {
       const r = x.result!;
       lines.push(
@@ -77,6 +77,7 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
           r.tempo?.bpm ?? '',
           r.key?.camelot ?? '',
           r.key?.confidence ?? '',
+          q(r.chords?.progression.join(' - ') ?? ''),
           r.structure?.energy ?? '',
           q(r.structure?.sections.map((x) => `${x.type}@${x.startBar}`).join(' ') ?? ''),
           q(r.container),
@@ -444,6 +445,12 @@ function RhythmCard({ r, track, file, weights }: { r: AnalysisResult; track?: Tr
           </div>
         )}
       </div>
+      {r.chords && r.chords.progression.length > 0 && (
+        <p className="small au-prog">
+          <span className="muted">반복되는 코드 진행</span> <b>{r.chords.progression.join(' – ')}</b>{' '}
+          <span className="muted">(마디마다 하나, {r.chords.repeats}번 반복)</span>
+        </p>
+      )}
       <Wave r={r} />
       {st && <CuePads r={r} file={file} />}
       {t && <Wave r={r} zoomBars={16} />}
@@ -563,6 +570,7 @@ function Wave({ r, zoomBars }: { r: AnalysisResult; zoomBars?: number }) {
         {zoomBars ? `앞 ${zoomBars}마디 확대 · 빨강 = 마디 첫 박, 흰 선 = 박` : '곡 전체 · 파랑 저음 / 주황 중음 / 흰색 고음 · 빨간 선 = 16마디마다'}
       </span>
       <canvas ref={ref} className={`au-wave${zoomBars ? ' zoom' : ''}`} aria-label={zoomBars ? '앞부분 파형과 박' : '전체 파형'} />
+      {zoomBars && t && r.chords && <ChordStrip r={r} start={Math.max(0, t.downbeatSec - (60 / t.bpm) * 0.5)} span={zoomBars * 4 * (60 / t.bpm)} />}
     </div>
   );
 }
@@ -615,6 +623,29 @@ function FillExport({
       <label className="small">
         <input type="checkbox" checked={energy} onChange={(e) => setEnergy(e.target.checked)} /> 에너지(코멘트에 "Energy N")
       </label>
+    </div>
+  );
+}
+
+/** 확대 파형 아래 코드 띠 */
+function ChordStrip({ r, start, span }: { r: AnalysisResult; start: number; span: number }) {
+  const segs = r.chords!.segments.filter((s) => s.endSec > start && s.startSec < start + span);
+  return (
+    <div className="au-chords" aria-label="코드">
+      {segs.map((s) => {
+        const a = Math.max(s.startSec, start);
+        const b = Math.min(s.endSec, start + span);
+        return (
+          <span
+            key={s.startSec}
+            className={`au-chord${s.chord === 'N' ? ' none' : s.chord.endsWith('m') ? ' minor' : ''}`}
+            style={{ left: `${((a - start) / span) * 100}%`, width: `${((b - a) / span) * 100}%` }}
+            title={`${s.chord === 'N' ? '코드 없음' : s.chord} · ${fmtTime(s.startSec)}~${fmtTime(s.endSec)}`}
+          >
+            {s.chord === 'N' ? '' : s.chord}
+          </span>
+        );
+      })}
     </div>
   );
 }
