@@ -302,7 +302,7 @@ export function retagFlac(bytes: Uint8Array, tags: AudioTags, picture?: Picture 
     return true;
   });
   const front = picture === null ? undefined : (picture ?? existingFront);
-  const head = packBlocks([...keep, ...tagBlocks(meta.vendor ?? 'support-to-dj', tags, front)]);
+  const head = packBlocks([...keep, ...tagBlocks(meta.vendor ?? 'crate reader', tags, front)]);
   const audio = bytes.subarray(meta.audioOffset);
   const out = new Uint8Array(head.length + audio.length);
   out.set(head);

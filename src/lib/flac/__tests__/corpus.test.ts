@@ -23,7 +23,7 @@ describe.skipIf(!has || !files.length)('테스트 음원', () => {
     it(`WAV → FLAC: ${f}`, { timeout: 120_000 }, () => {
       const bytes = new Uint8Array(readFileSync(join(dir, f)));
       const info = inspectAudio(bytes);
-      const tags = mergeTags(info.tags, tagsFromFileName(f), { comment: 'converted by support-to-dj test' });
+      const tags = mergeTags(info.tags, tagsFromFileName(f), { comment: 'converted by crate reader test' });
       const res = convertToFlac(bytes, tags, undefined, { level: 'normal' });
       expect(res.verified).toBe(true);
       writeFileSync(join(outDir, flacFileName(f)), res.flac);

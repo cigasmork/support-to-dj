@@ -29,7 +29,7 @@ const LEVELS: Record<Level, LevelCfg> = {
   max: { maxLpc: 12, maxPo: 8, exhaustive: true },
 };
 
-export const VENDOR = 'support-to-dj flac 0.1';
+export const VENDOR = 'crate reader flac 0.1';
 
 // ---------- Rice 부호화 계획 ----------
 
