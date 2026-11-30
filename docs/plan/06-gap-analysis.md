@@ -19,7 +19,7 @@
 ## 있으면 좋은 것 (중)
 - 믹스 궁합 점수 0–100과 사용자 규칙(Lexicon Mixable Tracks)
 - 프레이즈 감지(rekordbox 7, DJ.Studio), 오토 큐 템플릿(Lexicon)
-- 키·에너지를 파일 태그에 다시 쓰기(Mixed In Key)
+- 키·에너지를 파일 태그에 다시 쓰기(Mixed In Key): MP3·FLAC·WAV·AIFF 사본 및 일괄 ZIP 저장 구현, DJ 앱에서 직접 확인은 남음
 - 오디오 지문 기반 중복 찾기(Lexicon, beaTunes)
 - 깨진 경로·어느 플레이리스트에도 없는 곡 찾기(Lexicon)
 - 플레이리스트 도구: 병합, 교차 비교, 다른 목록에 없는 곡(Lexicon)
