@@ -22,7 +22,7 @@ import { EmptyLibrary, TrackLine } from './common';
 const PAGE = 40;
 
 export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | undefined; onLoadSample: () => void }) {
-  const [rules, setRules] = useState<Set<TidyRule>>(() => new Set(RULE_ORDER.filter((r) => RULES[r].on)));
+  const [rules, setRules] = useState<Set<TidyRule>>(() => new Set(RULE_ORDER.filter((r) => RULES[r].on && r !== 'caps')));
   const rows = useMemo(() => (library ? genreRows(library.tracks) : []), [library]);
   // 장르 표: 표기 → 바꿀 이름. 처음엔 같은 묶음의 대표 표기
   const [genreTo, setGenreTo] = useState<Map<string, string> | undefined>();
@@ -31,6 +31,7 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
   const [filter, setFilter] = useState<TidyRule | 'all'>('all');
   const [limit, setLimit] = useState(PAGE);
   const [note, setNote] = useState<string>();
+  const [query, setQuery] = useState('');
 
   const changes = useMemo(() => (library ? tidyLibrary(library.tracks, { rules, genreMap }) : []), [library, rules, genreMap]);
   const byId = useMemo(() => new Map(library?.tracks.map((t) => [t.id, t]) ?? []), [library]);
@@ -53,11 +54,16 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
   }, [library, rules, genreMap]);
 
   const grouped = useMemo(() => {
-    const list = filter === 'all' ? changes : changes.filter((c) => c.rules.includes(filter));
+    const q = query.trim().toLocaleLowerCase();
+    const list = changes.filter((c) => {
+      if (filter !== 'all' && !c.rules.includes(filter)) return false;
+      const t = byId.get(c.trackId);
+      return !q || [t?.title, t?.artist, c.from, c.to].some(s => s?.toLocaleLowerCase().includes(q));
+    });
     const m = new Map<string, Change[]>();
     for (const c of list) (m.get(c.trackId) ?? m.set(c.trackId, []).get(c.trackId)!).push(c);
     return [...m.entries()];
-  }, [changes, filter]);
+  }, [changes, filter, query, byId]);
 
   const chosen = changes.filter((c) => !off.has(changeKey(c)));
   const chosenTracks = new Set(chosen.map((c) => c.trackId)).size;
@@ -190,6 +196,13 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
         {note && <span className="muted small cr-note">{note}</span>}
       </section>
 
+      <section className="au-card" aria-label="변경 제안 검색과 선택">
+        <label>곡·아티스트·변경 내용 검색 <input type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(PAGE); }} placeholder="예: 아티스트 이름" /></label>{' '}
+        <button className="ghost sm" onClick={() => toggleOff(grouped.flatMap(([, list]) => list.map(changeKey)), true)}>표시된 제안 전체 선택</button>{' '}
+        <button className="ghost sm" onClick={() => toggleOff(grouped.flatMap(([, list]) => list.map(changeKey)), false)}>표시된 제안 전체 선택 해제</button>
+        <p className="small muted">검색·규칙 필터에 해당하는 {grouped.length.toLocaleString()}곡 · 전체 제안 중 {chosen.length.toLocaleString()}칸 선택. 각 항목에서 변경 전과 후를 확인하세요.</p>
+      </section>
+
       {changes.length > 0 ? (
         <>
           <section className="match-summary" aria-label="규칙으로 거르기">
@@ -240,9 +253,9 @@ function TrackChanges({ track, changes, off, onToggle }: { track: Track; changes
               <label>
                 <input type="checkbox" checked={on} onChange={() => onToggle([k], !on)} />
                 <span className="td-field">{FIELD_LABEL[c.field]}</span>
-                <span className="td-from">{c.from || '(비어 있음)'}</span>
+                <span className="td-from"><small>변경 전 </small>{c.from || '(비어 있음)'}</span>
                 <span className="td-arrow">→</span>
-                <span className="td-to">{c.to || '(지움)'}</span>
+                <span className="td-to"><small>변경 후 </small>{c.to || '(지움)'}</span>
                 <span className="td-why muted small">{c.rules.map((r) => RULES[r].label).join(' · ')}</span>
               </label>
             </li>

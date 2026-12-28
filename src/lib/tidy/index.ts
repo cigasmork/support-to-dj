@@ -23,7 +23,7 @@ export const RULES: Record<TidyRule, { label: string; desc: string; on: boolean 
   number: { label: '제목 앞 트랙 번호', desc: '"01 - Title", "03. Title", "A1) Title"', on: true },
   artistInTitle: { label: '제목에 아티스트가 또', desc: '아티스트가 "Bicep"인데 제목이 "Bicep - Glue". 아티스트 칸이 비어 있으면 채운다', on: true },
   feat: { label: 'feat. 표기 통일', desc: 'ft / Ft. / featuring / Feat → feat.', on: true },
-  caps: { label: '전부 대문자', desc: '"VELVET HORIZON" → "Velvet Horizon"(DJ, UK, VIP 같은 약어는 유지). 소문자는 의도한 표기일 수 있어 건드리지 않는다', on: true },
+  caps: { label: '전부 대문자', desc: '대문자를 일반 표기로 제안합니다. 고유명사나 아티스트 이름이 바뀔 수 있으므로 직접 확인하세요.', on: true },
   mojibake: { label: '깨진 글자', desc: '"CafÃ©" → "Café"처럼 인코딩이 꼬인 글자', on: true },
   genre: { label: '장르 표기 통일', desc: '"tech-house", "Tech House ", "TECH HOUSE"를 하나로. 아래 장르 표에서 바꿀 이름을 정할 수 있다', on: true },
   mix: { label: '믹스 이름 분리', desc: '제목 "Glue (Extended Mix)" → 제목 "Glue" + 믹스 칸 "Extended Mix". 제목에 믹스를 두는 습관이면 끄세요', on: false },
@@ -112,7 +112,8 @@ export function isAllCaps(s: string): boolean {
 
 export function titleCase(s: string): string {
   let first = true;
-  return s.replace(/[^\s([/-]+/g, (w) => {
+  return s.replace(/\[[^\]]*\]|[^\s([/-]+/g, (w) => {
+    if (w.startsWith('[')) return w;
     const bare = w.replace(/[^\p{L}\p{N}&.]/gu, '');
     const isFirst = first;
     first = false;
@@ -282,7 +283,11 @@ export function tidyTrack(t: Track, o: TidyOptions): Change[] {
   }
   step('title', 'feat', fixFeat);
   step('artist', 'feat', fixFeat);
-  for (const f of TEXT) step(f, 'caps', (s) => (isAllCaps(s) ? titleCase(s) : s));
+  for (const f of TEXT) step(f, 'caps', (s) => {
+    // 사용자 분류와 짧거나 점으로 구분한 예명은 원래 표기를 보존한다.
+    if ((f === 'artist' || f === 'remixer') && (/\[[^\]]*\]/.test(s) || /^[A-Z.\s]{1,4}$/.test(s))) return s;
+    return isAllCaps(s) ? titleCase(s) : s;
+  });
   if (on('genre')) {
     const key = fixSpace(fixMojibake(orig.genre));
     const to = o.genreMap.get(key);

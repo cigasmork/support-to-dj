@@ -126,6 +126,12 @@ describe('장르 표', () => {
 });
 
 describe('곡 단위', () => {
+  it('사용자 대괄호와 짧은 예명을 보존한다', () => {
+    for (const artist of ['[OPEN] CL', '[OPEN] T.I', 'T.I', 'CL']) {
+      const changes = tidyTrack(t('1', { artist, title: 'Track' }), { rules: new Set(['caps']), genreMap: new Map() });
+      expect(changes.find(c => c.field === 'artist')).toBeUndefined();
+    }
+  });
   it('여러 규칙이 한 칸에 겹쳐도 한 번의 변경으로', () => {
     const c = tidyTrack(t('1', { artist: 'BICEP', title: '01 - BICEP - GLUE FT SIV (Free Download)', genre: 'tech-house', comment: 'Purchased at Beatport.com' }), {
       rules: defaults,
