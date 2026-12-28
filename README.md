@@ -2,6 +2,8 @@
 
 DJ 라이브러리를 점검하고 셋을 준비하는 브라우저 도구예요. **로그인도 서버도 없고, 파일을 업로드하지 않아요.** 라이브러리 파싱부터 음원 분석, 스템 분리까지 모두 브라우저 안에서 처리해요.
 
+배포한 사이트는 **외부 전송 차단 정책(CSP)**을 걸어요. 브라우저가 이 사이트와 스템 모델 주소(Hugging Face, 처음 한 번 받기만 함) 말고는 어디에도 접속하지 못하게 막아서, 코드에 실수가 있어도 음원이나 라이브러리가 밖으로 나갈 수 없어요. 글꼴도 앱에 포함해서 외부 글꼴 서버에 접속하지 않아요. 정책은 [`src/lib/csp.ts`](src/lib/csp.ts)에 있어요. 상점 검색 링크처럼 사용자가 직접 누르는 링크는 새 페이지로 이동하는 것이라 이 정책과 상관없어요.
+
 > A browser-only DJ prep tool: library checks, harmonic mixing, set building and audio analysis. No login, no server, no uploads.
 
 **바로 쓰기: https://cigasmork.github.io/support-to-dj/** (설치 없이 브라우저에서 열면 돼요)
@@ -58,6 +60,8 @@ Cross-Origin-Embedder-Policy: credentialless
 ```
 
 헤더를 바꿀 수 없는 곳(GitHub Pages 등)에서는 `public/coi-serviceworker.js`가 서비스 워커로 같은 효과를 내요. 처음 방문할 때 한 번 새로고침돼요. 서비스 워커를 쓸 수 없는 환경(일부 시크릿 창, Safari 등)에서는 한 스레드로 느리게 돌아요.
+
+외부 전송 차단 정책은 빌드할 때 `index.html`의 meta 태그로 들어가요. 워커는 페이지의 meta 정책을 물려받지 않아서, 서비스 워커가 워커 스크립트 응답에 같은 정책을 헤더로 붙여요. 서버에서 헤더를 보낼 수 있다면 `Content-Security-Policy`도 같이 보내면 가장 확실해요(`npm run preview`가 그렇게 해요). 개발 서버(`npm run dev`)에는 걸지 않아요.
 
 ### GitHub Pages 배포
 `master`에 푸시하면 `.github/workflows/pages.yml`이 빌드해서 GitHub Pages에 올려요. 저장소 이름 아래 경로(`/support-to-dj/`)에 맞게 `BASE_PATH`를 넘겨 빌드해요.

@@ -1,5 +1,8 @@
 /*! coi-serviceworker v0.1.7 - Guido Zuidhof and contributors, licensed under MIT */
 let coepCredentialless = false;
+// crate reader 수정: 빌드 때 외부 전송 차단 정책(src/lib/csp.ts)이 채워진다. 워커는 페이지의 meta 정책을
+// 물려받지 않아서, 같은 출처 워커 스크립트 응답에 헤더로 붙인다. 비어 있으면(개발 서버) 아무것도 안 붙인다.
+const workerCsp = "";
 if (typeof window === 'undefined') {
     self.addEventListener("install", () => self.skipWaiting());
     self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
@@ -47,6 +50,9 @@ if (typeof window === 'undefined') {
                         newHeaders.set("Cross-Origin-Resource-Policy", "cross-origin");
                     }
                     newHeaders.set("Cross-Origin-Opener-Policy", "same-origin");
+                    if (workerCsp && (r.destination === "worker" || r.destination === "sharedworker")) {
+                        newHeaders.set("Content-Security-Policy", workerCsp);
+                    }
 
                     return new Response(response.body, {
                         status: response.status,
