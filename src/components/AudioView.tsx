@@ -400,15 +400,15 @@ function RhythmCard({ r, track, file, weights }: { r: AnalysisResult; track?: Tr
     <div className="au-card au-rhythm">
       <div className="au-rhythm-top">
         <div className="au-stat">
-          <span className="muted small">BPM</span>
+          <span className="muted small">음원 분석 BPM</span>
           <b className="num">{t ? t.bpm.toFixed(t.bpm % 1 ? 2 : 0) : '–'}</b>
           <span className="small muted">
-            {t ? `신뢰도 ${Math.round(t.confidence * 100)}%` : '박을 찾지 못했어요(너무 짧거나 박이 없는 곡)'}
+            {t ? `신뢰도 ${Math.round(t.confidence * 100)}%${t.confidence < 0.3 ? ' · 확인 필요' : ''}` : '판단 불가 · 박을 찾지 못했어요'}
             {others.length ? ` · 다른 후보 ${others.slice(0, 2).join(', ')}` : ''}
           </span>
         </div>
         <div className="au-stat">
-          <span className="muted small">키</span>
+          <span className="muted small">음원 분석 키</span>
           <b className="au-key">
             {k ? (
               <>
@@ -420,7 +420,7 @@ function RhythmCard({ r, track, file, weights }: { r: AnalysisResult; track?: Tr
           </b>
           <span className="small muted">
             {k
-              ? `신뢰도 ${Math.round(k.confidence * 100)}%${k.confidence < 0.3 && k.second ? ` · ${k.second}일 수도` : ''}${
+              ? `신뢰도 ${Math.round(k.confidence * 100)}%${k.confidence < 0.3 ? ' · 확인 필요' : ''}${k.confidence < 0.3 && k.second ? ` · ${k.second}일 수도` : ''}${
                   Math.abs(k.tuningCents) >= 15 ? ` · 튜닝 ${k.tuningCents > 0 ? '+' : ''}${k.tuningCents}센트` : ''
                 }`
               : '화성이 부족해서 키를 정하지 못했어요'}
@@ -440,8 +440,9 @@ function RhythmCard({ r, track, file, weights }: { r: AnalysisResult; track?: Tr
           <div className="au-stat">
             <span className="muted small">라이브러리와 비교</span>
             <span className={`small au-cmp ${cmp.bpm}`}>
-              BPM {cmp.libBpm ? cmp.libBpm.toFixed(2) : '–'} · {BPM_TEXT[cmp.bpm]}
+              라이브러리 BPM {cmp.libBpm ? cmp.libBpm.toFixed(2) : '–'} · {BPM_TEXT[cmp.bpm]}{t && cmp.libBpm && Math.abs(t.bpm - cmp.libBpm) < 1 && cmp.bpm === 'differs' ? ' (1 BPM 미만 차이)' : ''}
             </span>
+            {track?.beatgrid.length ? <span className="small muted">라이브러리 그리드: {track.beatgrid.length}개 · 첫 위치 {fmtTime(track.beatgrid[0].startSec)}, BPM {track.beatgrid[0].bpm.toFixed(2)}. 그리드 일치는 별도 확인하세요.</span> : null}
             <span className={`small au-cmp ${cmp.key}`}>
               키 {cmp.libKey ?? '–'} · {KEY_TEXT[cmp.key]}
             </span>

@@ -16,7 +16,7 @@ import { analyzeSpectrum, type SpectrumResult } from './spectrum';
 import { waveform3, type Waveform } from './waveform';
 
 /** 알고리즘이 바뀌면 올린다(저장된 결과를 다시 분석) */
-export const ANALYSIS_VERSION = 5;
+export const ANALYSIS_VERSION = 6;
 
 export interface DecodedAudio {
   sampleRate: number;
@@ -109,8 +109,23 @@ export function analyzeDecoded(
   onStage?.('rhythm');
   const small = resampleTo(mono, sampleRate);
   const onsets = onsetEnvelope(small);
-  const tempo = detectTempo(onsets);
-  const key = detectKey(small);
+  const rawKey = detectKey(small);
+  // 지속적인 단일음은 음높이는 있어도 박자나 장·단조를 뒷받침하지 않는다.
+  const chroma = rawKey?.chroma ?? [];
+  const chromaTotal = chroma.reduce((a, b) => a + b, 0);
+  const singlePitch = chromaTotal > 0 && Math.max(...chroma) / chromaTotal > 0.98;
+  const windowSize = Math.floor(ANALYSIS_RATE / 4);
+  let minPower = Infinity, maxPower = 0, windowCount = 0;
+  for (let p = 0; p + windowSize <= small.length; p += windowSize) {
+    let sum = 0;
+    for (let i = p; i < p + windowSize; i++) sum += small[i] * small[i];
+    const power = sum / windowSize;
+    minPower = Math.min(minPower, power); maxPower = Math.max(maxPower, power); windowCount++;
+  }
+  const steady = windowCount >= 4 && maxPower > 1e-8 && minPower / maxPower > 0.95;
+  const toneOnly = singlePitch && steady;
+  const tempo = toneOnly ? undefined : detectTempo(onsets);
+  const key = singlePitch ? undefined : rawKey;
   const structure = detectStructure(small, ANALYSIS_RATE, onsets, tempo, loudness.integrated);
   const chords = detectChords(small, {
     beatSec: tempo ? 60 / tempo.bpm : undefined,

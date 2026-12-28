@@ -53,6 +53,13 @@ function aiffBytes(rate: number, bits: number, frames: number[][]): Uint8Array {
 }
 
 describe('디코딩', () => {
+  it('지속 단일음은 BPM과 장단조를 확정하지 않는다', () => {
+    const fs = 11025;
+    const channel = Float32Array.from({ length: fs * 8 }, (_, i) => 0.2 * Math.sin(2 * Math.PI * 440 * i / fs));
+    const r = analyzeDecoded({ sampleRate: fs, channels: [channel] }, { name: 'tone.wav', size: channel.length * 2, lossless: true });
+    expect(r.tempo).toBeUndefined();
+    expect(r.key).toBeUndefined();
+  });
   it('AIFF 16/24비트, 빅엔디언, 80비트 샘플레이트', () => {
     const l = [0, 1000, -1000, 32767, -32768];
     const pcm = decodeAiff(aiffBytes(44100, 16, [l, l.map((x) => -x)]));
