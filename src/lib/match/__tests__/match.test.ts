@@ -7,6 +7,13 @@ import { buildIndex, fold, matchItem, matchList, missingText, parseList, splitMi
 const t = (id: string, artist: string, title: string, p: Partial<Track> = {}): Track => ({ id, artist, title, cues: [], beatgrid: [], ...p });
 
 describe('목록 읽기', () => {
+  it('M3U 경로가 유일하게 일치하면 버전 텍스트보다 우선한다', () => {
+    const item = parseList('#EXTM3U\n#EXTINF:300,Artist - Song (Remix)\nC:\\Music\\song.mp3\n')[0];
+    const exact = t('one', 'Artist', 'Song', { location: 'C:/Music/song.mp3' });
+    expect(matchItem(buildIndex([exact]), item)).toMatchObject({ status: 'exact', candidates: [{ track: { id: 'one' } }] });
+    const duplicate = t('two', 'Other', 'Different', { location: 'C:/Music/song.mp3' });
+    expect(matchItem(buildIndex([exact, duplicate]), item).candidates[0]?.track.id).not.toBe('two');
+  });
   it('번호·시각·레이블·믹스를 떼어 낸다', () => {
     const items = parseList(
       [

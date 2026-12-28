@@ -10,6 +10,7 @@ export interface ListItem {
   raw: string;
   artist: string;
   title: string;
+  location?: string;
   /** 괄호 안 믹스 이름(Extended Mix, X Remix …). 없으면 undefined */
   mix?: string;
   /** "ID - ID"처럼 아직 공개 안 된 곡 */
@@ -135,7 +136,7 @@ export function parseList(text: string): ListItem[] {
   lines.forEach((rawLine, n) => {
     let s = rawLine.trim();
     if (!s) return;
-    // m3u: #EXTINF:302,Artist - Title 은 쓰고, 다른 주석과 파일 경로 줄은 건너뛴다
+    // EXTINF 다음의 파일 경로를 함께 보존한다.
     if (s.startsWith('#')) {
       const inf = s.match(/^#EXTINF:[^,]*,(.*)$/i);
       if (!inf) return;
@@ -178,6 +179,7 @@ export function parseList(text: string): ListItem[] {
       artist,
       title: t.title,
       mix: t.mix,
+      location: rawLine.trim().toUpperCase().startsWith('#EXTINF:') && AUDIO_PATH.test(lines[n + 1]?.trim() ?? '') ? lines[n + 1].trim() : undefined,
       unknown: isIdText(t.title) || (isIdText(artist) && /^id$/i.test(t.title)) || undefined,
     });
   });
@@ -359,6 +361,17 @@ export const LIKELY = 0.7;
 
 export function matchItem(index: MatchIndex, item: ListItem): MatchResult {
   if (item.unknown) return { item, status: 'unknown', candidates: [] };
+
+  if (item.location) {
+    const normalize = (s: string) => {
+      let path = s.trim();
+      try { if (/^file:/i.test(path)) path = decodeURIComponent(new URL(path).pathname); } catch { return ''; }
+      return path.replace(/\\/g, '/').replace(/^\/(\w:)/, '$1').normalize('NFC').toLowerCase();
+    };
+    const path = normalize(item.location);
+    const matches = path ? index.items.filter(p => p.track.location && normalize(p.track.location) === path) : [];
+    if (matches.length === 1) return { item, status: 'exact', candidates: [{ track: matches[0].track, score: 1, mixOk: true }] };
+  }
 
   const tryOrient = (artist: string, title: string, mix: string | undefined) => {
     const { core, feats } = titleCore(title);
