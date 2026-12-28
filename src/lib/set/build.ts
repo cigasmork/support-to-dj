@@ -140,6 +140,16 @@ interface Beam {
 }
 
 export function buildSet(all: Track[], opts: BuildOptions): SetResult {
+  const first = buildSetAttempt(all, opts);
+  const target = opts.minutes * 60;
+  if (!first.slots.length || !first.totalSec || Math.abs(first.totalSec - target) / target <= 0.1 || Object.keys(opts.locked ?? {}).length) return first;
+  const count = Math.max(3, Math.min(80, Math.round(first.slots.length * target / first.totalSec)));
+  if (count === first.slots.length) return first;
+  const second = buildSetAttempt(all, opts, count);
+  return Math.abs(second.totalSec - target) < Math.abs(first.totalSec - target) ? second : first;
+}
+
+function buildSetAttempt(all: Track[], opts: BuildOptions, countOverride?: number): SetResult {
   const t0 = performance.now();
   const seed = opts.seed ?? 1;
   const bold = !!opts.bold;
@@ -177,7 +187,7 @@ export function buildSet(all: Track[], opts: BuildOptions): SetResult {
   // 곡 수
   const lens = pool.map((t) => t.durationSec).filter((d): d is number => !!d && d > 60).sort((a, b) => a - b);
   const avgTrackSec = lens.length ? pct(lens, 0.5) : 360;
-  let n = Math.round((opts.minutes * 60) / (avgTrackSec * playRatio));
+  let n = countOverride ?? Math.round((opts.minutes * 60) / (avgTrackSec * playRatio));
   n = Math.max(3, Math.min(80, n));
   const distinctSongs = new Set(songOf).size;
   if (n > distinctSongs) {
@@ -341,12 +351,16 @@ export function buildSet(all: Track[], opts: BuildOptions): SetResult {
   if (slots.length && estimatedEnergy / slots.length > 0.5) {
     warnings.push('에너지 값 대부분이 장르·BPM으로 추정한 값이라 곡선과 실제 느낌이 다를 수 있습니다. 코멘트에 "Energy 7"처럼 태그하면 정확해집니다.');
   }
+  const totalSec = slots.reduce((s, x) => s + (x.track.durationSec ?? avgTrackSec) * playRatio, 0);
+  if (slots.length && Math.abs(totalSec - opts.minutes * 60) > opts.minutes * 60 * 0.1) {
+    warnings.push('예상 재생 시간이 목표보다 10% 이상 차이 납니다. 실제 시간은 곡 길이와 믹스 방식에 따라 달라집니다.');
+  }
 
   return {
     slots,
     n,
     totalCost: best.cost,
-    totalSec: slots.reduce((s, x) => s + (x.track.durationSec ?? avgTrackSec) * playRatio, 0),
+    totalSec,
     avgTrackSec,
     bpmRanges,
     energyRange: [eLo, eHi],

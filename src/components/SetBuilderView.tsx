@@ -204,7 +204,7 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
 
       <section className="sb-controls">
         <div className="sb-ctl">
-          <span>셋 길이</span>
+          <span>목표 플레이타임</span>
           <div className="seg-btns">
             {LENGTHS.map((m) => (
               <button key={m} className={s.minutes === m ? 'on' : ''} onClick={() => set({ minutes: m })}>
@@ -212,6 +212,7 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
               </button>
             ))}
           </div>
+          <small className="muted">각 곡을 65%씩 재생한다고 가정한 예상 시간입니다.</small>
         </div>
         <div className="sb-ctl">
           <span>에너지 곡선</span>
@@ -411,7 +412,7 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
                   </b>
                   <span className="muted small">
                     {t.artist || '아티스트 없음'}
-                    {t.genre ? ` · ${t.genre}` : ''}
+                    {t.genre ? ` · ${t.genre}` : ''} · 에너지 {sl.energy.estimated ? '약 ' : ''}E{Math.round(sl.energy.value)}
                   </span>
                 </div>
                 <span className="set-bpm num">
