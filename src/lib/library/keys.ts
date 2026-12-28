@@ -36,6 +36,10 @@ export function toCamelot(raw: string | null | undefined): string | undefined {
   let m = /^0?(1[0-2]|[1-9])\s*([AB])$/i.exec(t);
   if (m) return `${Number(m[1])}${m[2].toUpperCase()}`;
 
+  // "8A (Am)", "8A - Am", "8A/Am"처럼 두 표기를 함께 적은 것: 앞쪽 Camelot을 쓴다
+  m = /^0?(1[0-2]|[1-9])\s*([AB])\s*(?:\(([^)]*)\)|[-/]\s*(.+))$/i.exec(t);
+  if (m) return `${Number(m[1])}${m[2].toUpperCase()}`;
+
   m = /^0?(1[0-2]|[1-9])\s*([dm])$/i.exec(t);
   if (m) {
     // Open Key 1d = C장조 = Camelot 8B. 번호가 7칸 밀려 있다.
@@ -75,6 +79,12 @@ export function camelotToNoteName(c: string | undefined): string | undefined {
   const p = parseCamelot(c);
   if (!p) return undefined;
   return p.minor ? MINOR_NAME[p.number] : MAJOR_NAME[p.number];
+}
+
+/** 파일 태그에 쓰는 키 표기. "8A" → "8A (Am)". Camelot이 아니면 undefined */
+export function keyTagValue(c: string | undefined): string | undefined {
+  const name = camelotToNoteName(c);
+  return name ? `${c} (${name})` : undefined;
 }
 
 /**

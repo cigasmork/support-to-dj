@@ -15,7 +15,7 @@ export function KeyChip({ camelot, title, className = '' }: { camelot?: string; 
       style={{ ['--h' as string]: keyHue(camelot) }}
       title={title ?? camelotToNoteName(camelot)}
     >
-      {camelot}
+      {camelot} ({camelotToNoteName(camelot)})
     </span>
   );
 }

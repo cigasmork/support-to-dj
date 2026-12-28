@@ -1,4 +1,7 @@
 /** Write analysis tags without changing audio data or unrelated metadata. */
+import { keyTagValue } from '../library/keys';
+import type { AnalysisResult } from './analyze';
+import { DEFAULT_ENERGY_WEIGHTS, energyFrom, type EnergyWeights } from './structure';
 import { BLOCK, packBlocks, readFlacMetadata, unpackVorbisComment } from '../flac/metadata';
 
 export interface AnalysisTags { key?: string; energy?: number }
@@ -129,4 +132,11 @@ export function writeAnalysisTags(bytes: Uint8Array, name: string, tags: Analysi
   if (/\.(wav|wave)$/i.test(name)) return chunked(bytes, 'wav', tags);
   if (/\.(aif|aiff|aifc)$/i.test(name)) return chunked(bytes, 'aiff', tags);
   throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+}
+
+/** 분석 결과 → 파일에 쓸 값. 키는 "8A (Am)", 에너지는 1~10 정수 */
+export function tagsFromAnalysis(r: Pick<AnalysisResult, 'key' | 'structure'>, weights: EnergyWeights = DEFAULT_ENERGY_WEIGHTS): AnalysisTags {
+  const s = r.structure;
+  const energy = s ? Math.max(1, Math.min(10, Math.round(s.features ? energyFrom(s.features, weights) : s.energy))) : undefined;
+  return { key: keyTagValue(r.key?.camelot), energy };
 }

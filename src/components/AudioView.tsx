@@ -1,4 +1,4 @@
-import { writeAnalysisTags } from '../lib/audio/tag-write';
+import { tagsFromAnalysis, writeAnalysisTags } from '../lib/audio/tag-write';
 import { makeZip } from '../lib/zip';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { compareCues, compareWithTrack, CUE_COLOR, fillFromAnalysis, libraryMatcher, type Comparison } from '../lib/audio/library';
@@ -660,11 +660,7 @@ function ChordStrip({ r, start, span }: { r: AnalysisResult; start: number; span
 }
 
 const tagSupported = (name: string) => /\.(mp3|flac|wav|wave|aif|aiff|aifc)$/i.test(name);
-function tagsFor(item: AudioItem, weights: EnergyWeights) {
-  const r = item.result!;
-  const energy = r.structure ? Math.max(1, Math.min(10, Math.round(r.structure.features ? energyFrom(r.structure.features, weights) : r.structure.energy))) : undefined;
-  return { key: r.key?.name, energy };
-}
+const tagsFor = (item: AudioItem, weights: EnergyWeights) => tagsFromAnalysis(item.result!, weights);
 
 function TagBatchDownload({ items, weights }: { items: AudioItem[]; weights: EnergyWeights }) {
   const [busy, setBusy] = useState(false);
@@ -700,13 +696,13 @@ function TagBatchDownload({ items, weights }: { items: AudioItem[]; weights: Ene
 function TagDownload({ item, weights }: { item: AudioItem; weights: EnergyWeights }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const r = item.result!;
   const supported = tagSupported(item.file.name);
-  const { energy } = tagsFor(item, weights);
+  const tags = tagsFor(item, weights);
+  const { energy } = tags;
   const save = async () => {
     setBusy(true); setError('');
     try {
-      const data = writeAnalysisTags(new Uint8Array(await item.file.arrayBuffer()), item.file.name, { key: r.key?.name, energy });
+      const data = writeAnalysisTags(new Uint8Array(await item.file.arrayBuffer()), item.file.name, tags);
       const url = URL.createObjectURL(new Blob([data as BlobPart], { type: item.file.type || 'application/octet-stream' }));
       const a = document.createElement('a'); a.href = url; a.download = item.file.name.replace(/(\.[^.]+)$/, ' - tagged$1'); a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -715,8 +711,8 @@ function TagDownload({ item, weights }: { item: AudioItem; weights: EnergyWeight
   };
   return <div className="au-card">
     <b>분석 결과를 파일 태그로 저장</b>
-    <p className="small muted">키 {r.key?.name ?? '없음'} · 에너지 {energy ?? '없음'} (1~10, 추정). MP3·FLAC·WAV·AIFF 사본을 내려받습니다. 기존 키와 ENERGY 태그는 분석 결과로 바뀌며 원본은 그대로 유지됩니다. ENERGY는 사용자 태그여서 DJ 앱마다 표시 여부가 다릅니다. 앱에 이미 등록된 곡은 태그를 새로 읽거나 다시 가져와야 할 수 있습니다.</p>
-    <button className="ghost sm" onClick={save} disabled={!supported || busy || (!r.key && energy === undefined)}>{busy ? '파일 준비 중…' : '태그를 넣은 사본 다운로드'}</button>
+    <p className="small muted">키 {tags.key ?? '없음'} · 에너지 {energy ?? '없음'} (1~10, 추정). MP3·FLAC·WAV·AIFF 사본을 내려받습니다. 기존 키와 ENERGY 태그는 분석 결과로 바뀌며 원본은 그대로 유지됩니다. ENERGY는 사용자 태그여서 DJ 앱마다 표시 여부가 다릅니다. 앱에 이미 등록된 곡은 태그를 새로 읽거나 다시 가져와야 할 수 있습니다.</p>
+    <button className="ghost sm" onClick={save} disabled={!supported || busy || (!tags.key && energy === undefined)}>{busy ? '파일 준비 중…' : '태그를 넣은 사본 다운로드'}</button>
     {!supported && <span className="small muted"> MP3·FLAC·WAV·AIFF만 지원합니다.</span>}
     {error && <p className="status error">{error}</p>}
   </div>;
