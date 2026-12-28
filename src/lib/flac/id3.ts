@@ -69,6 +69,7 @@ function skipString(enc: number, b: Uint8Array, o: number): number {
 
 export function parseId3(data: Uint8Array): { tags: AudioTags; picture?: Picture } {
   const tags: AudioTags = {};
+  let commMain = false;
   let picture: Picture | undefined;
   if (data.length < 10 || data[0] !== 0x49 || data[1] !== 0x44 || data[2] !== 0x33) return { tags };
   const ver = data[3];
@@ -97,11 +98,14 @@ export function parseId3(data: Uint8Array): { tags: AudioTags; picture?: Picture
       if (tagKey === 'genre') v = v.replace(/^\((\d+)\)/, '').trim() || v;
       if (tagKey === 'year') v = v.slice(0, 4);
       if (v && !tags[tagKey]) tags[tagKey] = v;
-    } else if (id === 'COMM' && !tags.comment) {
+    } else if (id === 'COMM' && !commMain) {
+      // 설명이 빈 코멘트가 본 코멘트. iTunNORM 같은 프로그램용 코멘트는 읽지 않는다
       const enc = fb[0];
       const textStart = skipString(enc, fb, 4); // 1바이트 인코딩 + 3바이트 언어 + 설명
+      const desc = decodeText(enc, fb.subarray(4, textStart)).replace(/\0+$/, '').trim();
       const v = decodeText(enc, fb.subarray(textStart)).trim();
-      if (v) tags.comment = v;
+      if (v && !desc) { tags.comment = v; commMain = true; }
+      else if (v && !tags.comment && !/^itun/i.test(desc)) tags.comment = v;
     } else if (id === 'APIC') {
       const enc = fb[0];
       const mimeEnd = skipString(0, fb, 1);

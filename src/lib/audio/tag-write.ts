@@ -1,17 +1,53 @@
-/** Write analysis tags without changing audio data or unrelated metadata. */
+/** Write analysis and text tags without changing audio data or unrelated metadata. */
 import { keyTagValue } from '../library/keys';
 import type { AnalysisResult } from './analyze';
 import { DEFAULT_ENERGY_WEIGHTS, energyFrom, type EnergyWeights } from './structure';
 import { BLOCK, packBlocks, readFlacMetadata, unpackVorbisComment } from '../flac/metadata';
 
 export interface AnalysisTags { key?: string; energy?: number }
+
+/** 파일에 쓸 수 있는 글자 태그. 빈 문자열이면 그 태그를 지운다 */
+export type TextField = 'title' | 'artist' | 'album' | 'genre' | 'label' | 'remixer' | 'comment';
+export const TEXT_FIELDS: TextField[] = ['title', 'artist', 'album', 'genre', 'label', 'remixer', 'comment'];
+/** 바꿀 태그 묶음: 키·에너지 + 글자 태그 */
+export interface TagEdits extends AnalysisTags { text?: Partial<Record<TextField, string>> }
+
+/** ID3 프레임(COMM은 설명이 빈 기본 코멘트만) / Vorbis 이름(앞쪽이 쓸 이름, 나머지는 같은 뜻이라 함께 지운다) */
+const ID3_FRAME: Record<TextField, string> = { title: 'TIT2', artist: 'TPE1', album: 'TALB', genre: 'TCON', label: 'TPUB', remixer: 'TPE4', comment: 'COMM' };
+const VORBIS: Record<TextField, string[]> = {
+  title: ['TITLE'], artist: ['ARTIST'], album: ['ALBUM'], genre: ['GENRE'],
+  label: ['LABEL', 'ORGANIZATION', 'PUBLISHER'], remixer: ['REMIXER'], comment: ['COMMENT', 'DESCRIPTION'],
+};
+/** 파일에 지금 들어 있는 값(읽은 그대로) */
+export type CurrentTags = AnalysisTags & Partial<Record<TextField, string>>;
+export const textKeys = (t: TagEdits) => TEXT_FIELDS.filter((f) => t.text?.[f] !== undefined);
+export const cleanTagText = (v: string) => v.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim();
+
+/** 지금 값이 바꾸려는 값과 같은가(바꾸려는 칸만 본다). 키는 대소문자·앞뒤 공백 무시, 글자는 쓸 때와 같은 정리 후 비교 */
+export function tagsMatch(cur: CurrentTags, want: TagEdits): boolean {
+  if (want.key !== undefined && (cur.key ?? '').trim().toLowerCase() !== want.key.trim().toLowerCase()) return false;
+  if (want.energy !== undefined && cur.energy !== want.energy) return false;
+  return textKeys(want).every((f) => cleanTagText(cur[f] ?? '') === cleanTagText(want.text![f]!));
+}
+
+/** COMM 프레임의 설명이 비어 있는가(iTunNORM 같은 다른 코멘트는 남긴다) */
+function emptyCommDesc(body: Uint8Array): boolean {
+  const enc = body[0];
+  if (enc === 0 || enc === 3) return body[4] === 0;
+  if (enc === 1 || enc === 2) {
+    if (body[4] === 0 && body[5] === 0) return true;
+    return ((body[4] === 0xff && body[5] === 0xfe) || (body[4] === 0xfe && body[5] === 0xff)) && body[6] === 0 && body[7] === 0;
+  }
+  return false;
+}
 const encoder = new TextEncoder();
 const concat = (...parts: Uint8Array[]) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 const sync = (n: number) => new Uint8Array([(n >>> 21) & 127, (n >>> 14) & 127, (n >>> 7) & 127, n & 127]);
 const readSync = (b: Uint8Array, o: number) => { if (o + 4 > b.length || b.subarray(o, o + 4).some(x => x & 128)) throw new Error('잘못된 ID3 크기입니다.'); return b[o] * 2097152 + b[o + 1] * 16384 + b[o + 2] * 128 + b[o + 3]; };
 const ascii = (b: Uint8Array) => String.fromCharCode(...b);
 
-function mp3(bytes: Uint8Array, tags: AnalysisTags): Uint8Array {
+function mp3(bytes: Uint8Array, tags: TagEdits): Uint8Array {
+  const drop = new Set(textKeys(tags).map((f) => ID3_FRAME[f]));
   let version = 3, offset = 0; const frames: Uint8Array[] = [];
   if (ascii(bytes.subarray(0, 3)) === 'ID3') {
     if (bytes.length < 10 || ![3, 4].includes(bytes[3]) || bytes[5] !== 0) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
@@ -36,7 +72,12 @@ function mp3(bytes: Uint8Array, tags: AnalysisTags): Uint8Array {
           energy = new TextDecoder(le ? 'utf-16le' : 'utf-16be').decode(raw).replace(/^\uFEFF/, '').toUpperCase() === 'ENERGY';
         }
       }
-      if (!(id === 'TKEY' && tags.key) && !energy) frames.push(bytes.slice(pos, next));
+      let text = drop.has(id) && id !== 'COMM';
+      if (id === 'COMM' && drop.has('COMM')) {
+        if ((bytes[pos + 8] | bytes[pos + 9]) !== 0) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+        text = body.length >= 5 && emptyCommDesc(body);
+      }
+      if (!(id === 'TKEY' && tags.key) && !energy && !text) frames.push(bytes.slice(pos, next));
       pos = next;
     }
     offset = end;
@@ -49,13 +90,29 @@ function mp3(bytes: Uint8Array, tags: AnalysisTags): Uint8Array {
     const size = version === 4 ? sync(text.length) : new Uint8Array([text.length >>> 24, text.length >>> 16, text.length >>> 8, text.length]);
     return concat(encoder.encode(id), size, new Uint8Array(2), text);
   };
-  if (tags.key) frames.push(frame('TKEY', tags.key));
-  if (tags.energy !== undefined) frames.push(frame('TXXX', `ENERGY\0${tags.energy}`, true));
+  // 새 프레임은 앞에 둔다(같은 종류 프레임이 여럿이면 첫 번째를 읽는 프로그램이 많다)
+  const added: Uint8Array[] = [];
+  if (tags.key) added.push(frame('TKEY', tags.key));
+  if (tags.energy !== undefined) added.push(frame('TXXX', `ENERGY\0${tags.energy}`, true));
+  for (const f of textKeys(tags)) {
+    const v = cleanTagText(tags.text![f]!);
+    if (!v) continue;
+    if (f === 'comment') {
+      // COMM: 인코딩(UTF-16) + 언어 "eng" + 빈 설명(BOM + 00 00) + 본문(BOM + UTF-16LE)
+      const body = new Uint8Array(1 + 3 + 4 + 2 + v.length * 2);
+      body.set([1, 101, 110, 103, 255, 254, 0, 0, 255, 254]);
+      for (let i = 0; i < v.length; i++) { body[10 + i * 2] = v.charCodeAt(i) & 255; body[11 + i * 2] = v.charCodeAt(i) >>> 8; }
+      const size = version === 4 ? sync(body.length) : new Uint8Array([body.length >>> 24, body.length >>> 16, body.length >>> 8, body.length]);
+      added.push(concat(encoder.encode('COMM'), size, new Uint8Array(2), body));
+    } else added.push(frame(ID3_FRAME[f], v));
+  }
+  frames.unshift(...added);
   const body = concat(...frames); if (body.length >= 0x10000000) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
   return concat(new Uint8Array([73, 68, 51, version, 0, 0]), sync(body.length), body, bytes.subarray(offset));
 }
 
-function flac(bytes: Uint8Array, tags: AnalysisTags): Uint8Array {
+function flac(bytes: Uint8Array, tags: TagEdits): Uint8Array {
+  const dropKeys = new Set(textKeys(tags).flatMap((f) => VORBIS[f]));
   // Reject prefixed ID3: leaving conflicting key values in two tag systems is misleading.
   if (ascii(bytes.subarray(0, 4)) !== 'fLaC') throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
   let p = 4, last = false;
@@ -76,8 +133,9 @@ function flac(bytes: Uint8Array, tags: AnalysisTags): Uint8Array {
   const fields = rawFields.filter(raw => {
     const eq = raw.indexOf(61);
     const key = eq < 0 ? '' : new TextDecoder().decode(raw.subarray(0, eq)).toUpperCase();
-    return !(tags.key && ['KEY', 'INITIALKEY'].includes(key)) && !(tags.energy !== undefined && key === 'ENERGY');
+    return !(tags.key && ['KEY', 'INITIALKEY'].includes(key)) && !(tags.energy !== undefined && key === 'ENERGY') && !dropKeys.has(key);
   });
+  for (const f of textKeys(tags)) { const v = cleanTagText(tags.text![f]!); if (v) fields.push(encoder.encode(`${VORBIS[f][0]}=${v}`)); }
   if (tags.key) fields.push(encoder.encode(`INITIALKEY=${tags.key}`));
   if (tags.energy !== undefined) fields.push(encoder.encode(`ENERGY=${tags.energy}`));
   const le32 = (n: number) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n, true); return b; };
@@ -87,7 +145,7 @@ function flac(bytes: Uint8Array, tags: AnalysisTags): Uint8Array {
 }
 
 /** RIFF/WAVE and FORM/AIFF use an ID3 chunk; retain every other chunk byte-for-byte. */
-function chunked(bytes: Uint8Array, kind: 'wav' | 'aiff', tags: AnalysisTags): Uint8Array {
+function chunked(bytes: Uint8Array, kind: 'wav' | 'aiff', tags: TagEdits): Uint8Array {
   const little = kind === 'wav';
   const expected = little ? 'RIFF' : 'FORM';
   const form = ascii(bytes.subarray(8, 12));
@@ -124,8 +182,8 @@ function chunked(bytes: Uint8Array, kind: 'wav' | 'aiff', tags: AnalysisTags): U
   return out;
 }
 
-export function writeAnalysisTags(bytes: Uint8Array, name: string, tags: AnalysisTags): Uint8Array {
-  if (!tags.key && tags.energy === undefined) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+export function writeAnalysisTags(bytes: Uint8Array, name: string, tags: TagEdits): Uint8Array {
+  if (!tags.key && tags.energy === undefined && !textKeys(tags).length) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
   if (tags.energy !== undefined && (!Number.isInteger(tags.energy) || tags.energy < 1 || tags.energy > 10)) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
   if (/\.mp3$/i.test(name)) return mp3(bytes, tags);
   if (/\.flac$/i.test(name)) return flac(bytes, tags);

@@ -4,9 +4,9 @@
  * 태그는 한 곡마다: 훑은 뒤 바뀌지 않았는지 확인 → 원본을 백업 폴더에 복사 → 새 내용 쓰기 → 다시 읽어 확인.
  * 브라우저는 임시 파일에 먼저 쓰고 close()할 때 바꿔치기하므로, 중간에 실패해도 원본이 반쯤 쓰이지 않는다.
  */
-import { writeAnalysisTags, type AnalysisTags } from '../audio/tag-write';
+import { tagsMatch, writeAnalysisTags, type CurrentTags, type TagEdits } from '../audio/tag-write';
 import { BACKUP_DIR, TRASH_DIR, type DirHandleLike, type FileHandleLike, type FolderEntry } from './folder';
-import { readAnalysisTags } from './read-tags';
+import { readAllTags } from './read-tags';
 
 export { BACKUP_DIR };
 
@@ -34,7 +34,7 @@ export interface Journal {
 }
 
 export interface ApplyResult {
-  done: { path: string; tags: AnalysisTags }[];
+  done: { path: string; tags: CurrentTags }[];
   failed: { path: string; reason: string }[];
   journal?: Journal;
 }
@@ -64,9 +64,6 @@ async function writeAt(root: DirHandleLike, path: string, data: Uint8Array): Pro
   await writeFile(await (await dirAt(root, dirs, true)).getFileHandle(name, { create: true }), data);
 }
 
-const sameTag = (a: AnalysisTags, b: AnalysisTags) =>
-  (b.key === undefined || a.key === b.key) && (b.energy === undefined || a.energy === b.energy);
-
 /** 백업 폴더 이름: 이 컴퓨터 시각 기준 "2026-12-28_18-05-09" */
 const runId = (d: Date) => {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -79,7 +76,7 @@ const runId = (d: Date) => {
  */
 export async function applyTagChanges(
   root: DirHandleLike,
-  changes: { entry: FolderEntry; after: AnalysisTags }[],
+  changes: { entry: FolderEntry; after: TagEdits }[],
   opts: { backup: boolean; now?: Date; onProgress?: (done: number, total: number) => void },
 ): Promise<ApplyResult> {
   const now = opts.now ?? new Date();
@@ -102,8 +99,8 @@ export async function applyTagChanges(
       }
       await writeFile(entry.handle, next);
       const written = await entry.handle.getFile();
-      const check = readAnalysisTags(new Uint8Array(await written.arrayBuffer()), entry.name);
-      if (written.size !== next.length || !sameTag(check, after)) throw new Error('쓴 뒤 다시 읽은 값이 다릅니다. 백업에서 되돌려 주세요.');
+      const check = readAllTags(new Uint8Array(await written.arrayBuffer()), entry.name);
+      if (written.size !== next.length || !tagsMatch(check, after)) throw new Error('쓴 뒤 다시 읽은 값이 다릅니다. 백업에서 되돌려 주세요.');
       if (opts.backup) items.push({ path: entry.path, backup, size: written.size, lastModified: written.lastModified });
       result.done.push({ path: entry.path, tags: check });
     } catch (e) {

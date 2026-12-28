@@ -273,7 +273,7 @@ function Head() {
       <h1>태그·장르 정리</h1>
       <p className="muted">
         홍보 문구, 트랙 번호, 전부 대문자, 깨진 글자, 제각각인 장르 표기를 찾아 고칠 내용을 미리 보여 줘요. 파일과 라이브러리는 건드리지 않고, 고른 변경만 Rekordbox
-        XML이나 CSV로 내보내요.
+        XML이나 CSV로 내보내요. 원본 음원 파일의 태그를 직접 고치려면 <a href="#/folder">폴더 살펴보기</a>의 "태그 정리" 탭을 쓰세요(Chrome·Edge).
       </p>
     </section>
   );

@@ -2,11 +2,11 @@
  * 음원 폴더에 할 변경 목록(계획)과 그 검사. 실제로 쓰기 전에 화면에 보여 주고 확인받는 데 쓴다.
  * 여기서는 파일을 건드리지 않는다: 경로 문자열과 값만 본다.
  */
-import type { AnalysisTags } from '../audio/tag-write';
+import { tagsMatch, textKeys, type CurrentTags, type TagEdits } from '../audio/tag-write';
 import { TRASH_DIR } from './folder';
 
 export type Change =
-  | { kind: 'tags'; path: string; before: AnalysisTags; after: AnalysisTags }
+  | { kind: 'tags'; path: string; before: CurrentTags; after: TagEdits }
   /** 같은 폴더 안에서 파일 이름만 바꾼다. `to`는 새 파일 이름(경로 아님) */
   | { kind: 'rename'; path: string; to: string }
   /** 지우지 않고 휴지통 폴더로 옮긴다 */
@@ -47,10 +47,6 @@ export function fileNameProblem(name: string): string | undefined {
   return undefined;
 }
 
-const sameTags = (a: AnalysisTags, b: AnalysisTags) =>
-  (b.key === undefined || (a.key ?? '').trim().toLowerCase() === b.key.trim().toLowerCase()) &&
-  (b.energy === undefined || a.energy === b.energy);
-
 /**
  * 변경 목록을 검사한다. `existing`은 폴더를 마지막으로 훑었을 때의 파일 경로 전체.
  * 순서는 그대로 두고 각 항목에 상태를 붙인다.
@@ -76,10 +72,11 @@ export function reviewPlan(changes: Change[], existing: Iterable<string>): Revie
 
     if (c.kind === 'tags') {
       if (!TAG_FORMATS.test(c.path)) r.problems.push('이 형식은 태그를 직접 쓸 수 없습니다(MP3·FLAC·WAV·AIFF만).');
-      if (!c.after.key && c.after.energy === undefined) r.problems.push('쓸 값이 없습니다.');
+      if (!c.after.key && c.after.energy === undefined && !textKeys(c.after).length) r.problems.push('쓸 값이 없습니다.');
+      for (const f of textKeys(c.after)) if (c.after.text![f]!.length > 4000) r.problems.push('태그 글자가 너무 깁니다(4000자까지).');
       if (c.after.energy !== undefined && (!Number.isInteger(c.after.energy) || c.after.energy < 1 || c.after.energy > 10)) r.problems.push('에너지는 1~10 정수여야 합니다.');
       if (same.filter((x) => x.change.kind === 'tags').length > 1) r.problems.push('같은 파일에 태그 변경이 두 번 있습니다.');
-      if (!r.problems.length && sameTags(c.before, c.after)) r.status = 'unchanged';
+      if (!r.problems.length && tagsMatch(c.before, c.after)) r.status = 'unchanged';
     } else if (c.kind === 'rename') {
       const problem = fileNameProblem(c.to);
       if (problem) r.problems.push(problem);

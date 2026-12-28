@@ -4,6 +4,7 @@
  * - <...>: 안의 토큰이 하나라도 비면 통째로 뺀다. "<"와 ">"는 파일 이름에 쓸 수 없는 문자라 글자 그대로와 헷갈리지 않는다.
  */
 import { parseId3 } from '../flac/id3';
+import type { AudioTags } from '../flac/types';
 import { readFlacMetadata } from '../flac/metadata';
 import { camelotToNoteName, toCamelot } from '../library/keys';
 import { readId3Analysis } from './read-tags';
@@ -125,31 +126,42 @@ async function chunkId3(f: Blob, little: boolean): Promise<Uint8Array | undefine
   return undefined;
 }
 
-function fromId3(tag: Uint8Array | undefined) {
+function fromId3(tag: Uint8Array | undefined): FileTags {
   if (!tag) return {};
   const t = parseId3(tag).tags;
   const a = readId3Analysis(tag);
   return { ...t, key: t.key ?? a.key, energy: a.energy };
 }
 
+export type FileTags = AudioTags & { energy?: number };
+
+/** 파일 태그 전체(제목·아티스트·…·키·에너지). 큰 파일도 태그가 있는 부분만 읽는다. 못 읽으면 빈 객체 */
+export async function readFileTags(file: File): Promise<FileTags> {
+  try {
+    const head = ascii(await bytes(file, 0, 4));
+    if (/\.mp3$/i.test(file.name)) return fromId3(await headId3(file));
+    if (/\.flac$/i.test(file.name)) {
+      const start = head === 'ID3' ? (await headId3(file))!.length : 0;
+      // 메타데이터 블록은 앞쪽에 모여 있다. 큰 커버 그림이 있으면 더 읽는다
+      for (const size of [1 << 20, 16 << 20, file.size]) {
+        try {
+          const m = readFlacMetadata(await bytes(file, start, start + size));
+          const e = Number(m.comments.ENERGY?.[0]);
+          return { ...m.tags, energy: Number.isInteger(e) && e >= 1 && e <= 10 ? e : undefined };
+        } catch { if (size >= file.size) break; }
+      }
+      return {};
+    }
+    if (/\.(wav|wave)$/i.test(file.name) && head === 'RIFF') return fromId3(await chunkId3(file, true));
+    if (/\.(aif|aiff|aifc)$/i.test(file.name) && head === 'FORM') return fromId3(await chunkId3(file, false));
+  } catch { /* 태그를 못 읽으면 빈 값 */ }
+  return {};
+}
+
 /** 파일 태그에서 이름에 쓸 값을 읽는다. 못 읽으면 지금 이름만 */
 export async function readNameInfo(file: File): Promise<NameInfo> {
   const name = file.name.replace(/\.[^.]+$/, '');
-  let t: { artist?: string; title?: string; album?: string; label?: string; year?: string; remixer?: string; key?: string; bpm?: string; energy?: number } = {};
-  try {
-    const head = ascii(await bytes(file, 0, 4));
-    if (/\.mp3$/i.test(file.name)) t = fromId3(await headId3(file));
-    else if (/\.flac$/i.test(file.name)) {
-      const start = head === 'ID3' ? (await headId3(file))!.length : 0;
-      // 메타데이터 블록은 앞쪽에 모여 있다. 큰 커버 그림이 있으면 더 읽는다
-      let m;
-      for (const size of [1 << 20, 16 << 20, file.size]) {
-        try { m = readFlacMetadata(await bytes(file, start, start + size)); break; } catch { if (size >= file.size) throw new Error('FLAC'); }
-      }
-      if (m) { const e = Number(m.comments.ENERGY?.[0]); t = { ...m.tags, energy: Number.isInteger(e) && e >= 1 && e <= 10 ? e : undefined }; }
-    } else if (/\.(wav|wave)$/i.test(file.name) && head === 'RIFF') t = fromId3(await chunkId3(file, true));
-    else if (/\.(aif|aiff|aifc)$/i.test(file.name) && head === 'FORM') t = fromId3(await chunkId3(file, false));
-  } catch { /* 태그를 못 읽으면 지금 이름만 쓸 수 있다 */ }
+  const t = await readFileTags(file);
   const bpm = Number(t.bpm);
   return {
     name,

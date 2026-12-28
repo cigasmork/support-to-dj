@@ -1,6 +1,8 @@
 /** 파일에 지금 들어 있는 키·에너지 태그를 읽는다(미리보기의 "바꾸기 전" 값). */
 import type { AnalysisTags } from '../audio/tag-write';
+import { parseId3 } from '../flac/id3';
 import { readFlacMetadata } from '../flac/metadata';
+import type { AudioTags } from '../flac/types';
 
 const ascii = (b: Uint8Array) => String.fromCharCode(...b);
 const synchsafe = (b: Uint8Array, o: number) => ((b[o] & 127) << 21) | ((b[o + 1] & 127) << 14) | ((b[o + 2] & 127) << 7) | (b[o + 3] & 127);
@@ -71,4 +73,20 @@ export function readAnalysisTags(bytes: Uint8Array, name: string): AnalysisTags 
     if (/\.(aif|aiff|aifc)$/i.test(name) && head === 'FORM') { const t = chunkId3(bytes, false); return t ? readId3Analysis(t) : {}; }
   } catch { /* 깨진 태그는 "없음"으로 본다. 쓰기 단계에서 다시 엄격하게 검사한다. */ }
   return {};
+}
+
+/** 파일 전체 바이트에서 글자 태그와 키·에너지를 함께 읽는다(쓴 뒤 확인용). 못 읽으면 빈 객체 */
+export function readAllTags(bytes: Uint8Array, name: string): AudioTags & AnalysisTags {
+  try {
+    const head = ascii(bytes.subarray(0, 4));
+    let tag: Uint8Array | undefined;
+    if (/\.mp3$/i.test(name)) tag = bytes;
+    else if (/\.flac$/i.test(name)) {
+      const m = readFlacMetadata(bytes);
+      return { ...m.tags, ...readAnalysisTags(bytes, name) };
+    } else if (/\.(wav|wave)$/i.test(name) && head === 'RIFF') tag = chunkId3(bytes, true);
+    else if (/\.(aif|aiff|aifc)$/i.test(name) && head === 'FORM') tag = chunkId3(bytes, false);
+    if (!tag) return {};
+    return { ...parseId3(tag).tags, ...readId3Analysis(tag) };
+  } catch { return {}; }
 }
