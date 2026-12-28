@@ -1,7 +1,7 @@
 /**
- * 미리보기에서 확인한 태그 변경을 원본 파일에 쓰고, 되돌릴 수 있게 기록한다.
+ * 미리보기에서 확인한 변경(태그 쓰기, 파일 이름 바꾸기)을 실제 파일에 적용하고, 되돌릴 수 있게 기록한다.
  *
- * 한 곡마다: 훑은 뒤 바뀌지 않았는지 확인 → 원본을 백업 폴더에 복사 → 새 내용 쓰기 → 다시 읽어 확인.
+ * 태그는 한 곡마다: 훑은 뒤 바뀌지 않았는지 확인 → 원본을 백업 폴더에 복사 → 새 내용 쓰기 → 다시 읽어 확인.
  * 브라우저는 임시 파일에 먼저 쓰고 close()할 때 바꿔치기하므로, 중간에 실패해도 원본이 반쯤 쓰이지 않는다.
  */
 import { writeAnalysisTags, type AnalysisTags } from '../audio/tag-write';
@@ -10,14 +10,25 @@ import { readAnalysisTags } from './read-tags';
 
 export { BACKUP_DIR };
 
-export interface JournalItem {
-  path: string;
-  /** 고른 폴더 기준 백업 파일 경로 */
-  backup: string;
-  /** 우리가 쓴 직후의 크기·수정 시각. 되돌릴 때 그 사이 다른 프로그램이 바꿨는지 본다 */
-  size: number;
-  lastModified: number;
-}
+export type JournalItem =
+  | {
+      kind?: 'tags';
+      path: string;
+      /** 고른 폴더 기준 백업 파일 경로 */
+      backup: string;
+      /** 우리가 쓴 직후의 크기·수정 시각. 되돌릴 때 그 사이 다른 프로그램이 바꿨는지 본다 */
+      size: number;
+      lastModified: number;
+    }
+  | {
+      kind: 'rename';
+      /** 바꾼 뒤 경로 */
+      path: string;
+      /** 바꾸기 전 경로 */
+      from: string;
+      size: number;
+      lastModified: number;
+    };
 
 export interface Journal {
   id: string;
@@ -42,7 +53,7 @@ async function dirAt(root: DirHandleLike, dirs: string[], create: boolean): Prom
   return d;
 }
 
-async function writeFile(h: FileHandleLike, data: Uint8Array): Promise<void> {
+async function writeFile(h: FileHandleLike, data: Uint8Array | Blob): Promise<void> {
   if (!h.createWritable) throw new Error('이 브라우저에서는 파일에 쓸 수 없습니다.');
   const w = await h.createWritable();
   try {
@@ -109,7 +120,7 @@ export async function applyTagChanges(
   if (items.length) {
     result.journal = { id, at: now.toISOString(), root, rootName: root.name, items };
     // 브라우저 저장소가 지워져도 사람이 보고 되돌릴 수 있게 백업 폴더에도 적어 둔다
-    const note = { at: result.journal.at, folder: root.name, files: items.map(({ path, backup }) => ({ path, backup })) };
+    const note = { at: result.journal.at, folder: root.name, files: items.map((it) => ({ path: it.path, backup: it.kind === 'rename' ? undefined : it.backup })) };
     await writeAt(root, `${BACKUP_DIR}/${id}/기록.json`, new TextEncoder().encode(JSON.stringify(note, null, 2))).catch(() => undefined);
   }
   return result;
@@ -129,6 +140,13 @@ export async function undoJournal(j: Journal): Promise<UndoResult> {
       const target = await (await dirAt(j.root, dirs, false)).getFileHandle(name);
       const now = await target.getFile();
       if (now.size !== it.size || now.lastModified !== it.lastModified) { out.skipped.push({ path: it.path, reason: '적용한 뒤에 다른 프로그램이 파일을 바꿨습니다. 백업 폴더에서 직접 확인해 주세요.' }); continue; }
+      if (it.kind === 'rename') {
+        const back = splitPath(it.from).name;
+        const dir = await dirAt(j.root, dirs, false);
+        await renameIn(dir, target, name, back);
+        out.restored.push(it.from);
+        continue;
+      }
       const b = splitPath(it.backup);
       const backupDir = await dirAt(j.root, b.dirs, false);
       const data = new Uint8Array(await (await (await backupDir.getFileHandle(b.name)).getFile()).arrayBuffer());
@@ -186,4 +204,80 @@ export async function saveJournal(j: Journal): Promise<boolean> {
 /** 남은 항목이 있으면 그것만 남기고, 없으면 기록을 지운다 */
 export async function updateJournal(j: Journal, remaining: JournalItem[]): Promise<void> {
   try { await withStore('readwrite', (s) => { if (remaining.length) s.put({ ...j, items: remaining }); else s.delete(j.id); }); } catch { /* 저장소 없음 */ }
+}
+
+/* ---------- 파일 이름 바꾸기 ---------- */
+
+const exists = async (dir: DirHandleLike, name: string) => {
+  try { await dir.getFileHandle(name); return true; } catch { return false; }
+};
+
+/** 같은 폴더 안에서 한 단계 이름 바꾸기. move()가 되면 그걸 쓰고, 안 되면 복사한 뒤 원래 파일을 지운다 */
+async function moveOnce(dir: DirHandleLike, h: FileHandleLike, from: string, to: string): Promise<FileHandleLike> {
+  if (h.move) {
+    try {
+      await h.move(to);
+      return await dir.getFileHandle(to);
+    } catch { /* 이 브라우저가 내 컴퓨터 폴더에서 move()를 못 하면 복사로 */ }
+  }
+  if (!dir.removeEntry) throw new Error('이 브라우저에서는 파일 이름을 바꿀 수 없습니다.');
+  const src = await h.getFile();
+  const target = await dir.getFileHandle(to, { create: true });
+  try {
+    await writeFile(target, src);
+    if ((await target.getFile()).size !== src.size) throw new Error('복사한 파일 크기가 원본과 다릅니다.');
+    await dir.removeEntry(from);
+  } catch (e) {
+    await dir.removeEntry(to).catch(() => undefined); // 반쯤 된 사본을 남기지 않는다
+    throw new Error(`이름을 바꾸지 못했습니다(다른 프로그램에서 열려 있을 수 있어요): ${e instanceof Error ? e.message : e}`);
+  }
+  return target;
+}
+
+/**
+ * 같은 폴더 안에서 `from` → `to`. 이미 같은 이름의 파일이 있으면 하지 않는다.
+ * 대소문자만 바꾸는 경우(macOS·Windows는 같은 파일로 본다)는 임시 이름을 거친다.
+ */
+async function renameIn(dir: DirHandleLike, h: FileHandleLike, from: string, to: string): Promise<FileHandleLike> {
+  const caseOnly = from !== to && from.toLowerCase() === to.toLowerCase();
+  if (!caseOnly && (await exists(dir, to))) throw new Error(`같은 폴더에 "${to}" 파일이 이미 있습니다.`);
+  if (!caseOnly) return moveOnce(dir, h, from, to);
+  const tmp = `.crate-reader-tmp-${Date.now()}-${to}`;
+  const mid = await moveOnce(dir, h, from, tmp);
+  return moveOnce(dir, mid, tmp, to);
+}
+
+export interface RenameResult {
+  done: { from: string; to: string }[];
+  failed: { path: string; reason: string }[];
+  journal?: Journal;
+}
+
+/** 이름 바꾸기. 되돌리기 기록은 항상 남긴다(이름만 바뀌어서 백업이 필요 없다) */
+export async function applyRenames(
+  root: DirHandleLike,
+  changes: { entry: FolderEntry; to: string }[],
+  opts: { now?: Date; onProgress?: (done: number, total: number) => void } = {},
+): Promise<RenameResult> {
+  const now = opts.now ?? new Date();
+  const result: RenameResult = { done: [], failed: [] };
+  const items: JournalItem[] = [];
+  let n = 0;
+  for (const { entry, to } of changes) {
+    opts.onProgress?.(n++, changes.length);
+    try {
+      const file = await entry.handle.getFile();
+      if (file.size !== entry.size || file.lastModified !== entry.lastModified) throw new Error('폴더를 훑은 뒤에 파일이 바뀌었습니다. 다시 훑어 주세요.');
+      const moved = await renameIn(entry.parent, entry.handle, entry.name, to);
+      const after = await moved.getFile();
+      const path = entry.path.slice(0, entry.path.length - entry.name.length) + to;
+      items.push({ kind: 'rename', path, from: entry.path, size: after.size, lastModified: after.lastModified });
+      result.done.push({ from: entry.path, to: path });
+    } catch (e) {
+      result.failed.push({ path: entry.path, reason: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  opts.onProgress?.(changes.length, changes.length);
+  if (items.length) result.journal = { id: `${runId(now)}-rename`, at: now.toISOString(), root, rootName: root.name, items };
+  return result;
 }

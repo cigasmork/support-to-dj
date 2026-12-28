@@ -10,7 +10,9 @@ import { applyTagChanges, BACKUP_DIR, listJournals, saveJournal, undoJournal, up
 import { ensurePermission, forgetFolder, pickFolder, recallFolder, rememberFolder, scanFolder, type DirHandleLike, type FolderEntry, type ScanProgress } from '../lib/fs/folder';
 import { reviewPlan, summarizePlan, type Change, type Reviewed } from '../lib/fs/plan';
 import { readAnalysisTags } from '../lib/fs/read-tags';
+import type { ParsedLibrary } from '../lib/library/types';
 import { loadEnergyWeights } from '../lib/store/db';
+import { RenamePanel, type AnalyzedValues } from './RenamePanel';
 
 /* 화면을 떠났다 돌아와도 남도록 컴포넌트 밖에 둔다(새로 고침하면 폴더만 기억하고 목록은 다시 훑는다). */
 let kept: { dir?: DirHandleLike; entries: FolderEntry[] } = { entries: [] };
@@ -24,7 +26,9 @@ const stamp = (e: FolderEntry) => `${e.size}:${e.lastModified}`;
 const show = (t: AnalysisTags, k: keyof AnalysisTags) => (t[k] === undefined || t[k] === '' ? '—' : String(t[k]));
 const STATUS: Record<Reviewed['status'], string> = { ready: '바뀜', unchanged: '그대로', blocked: '막힘' };
 
-export function FolderWorkspace() {
+export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
+  const [mode, setMode] = useState<'tags' | 'rename'>('tags');
+  const [undoCount, setUndoCount] = useState(0); // 되돌리면 이름 바꾸기 패널의 지난 결과를 지운다
   const [dir, setDir] = useState(kept.dir);
   const [access, setAccess] = useState<Access>(kept.dir ? 'granted' : 'none');
   const [entries, setEntries] = useState(kept.entries);
@@ -110,6 +114,18 @@ export function FolderWorkspace() {
     return out;
   }, [items, entries, weights]);
 
+  const analyzedValues = useMemo((): AnalyzedValues => {
+    const byPath = new Set(entries.map((e) => e.path));
+    const m: AnalyzedValues = new Map();
+    for (const it of items) {
+      const path = pathOfFile.get(it.file);
+      if (!path || !byPath.has(path) || !it.result) continue;
+      m.set(path, { camelot: it.result.key?.camelot, bpm: it.result.tempo?.bpm, energy: tagsFromAnalysis(it.result, weights).energy });
+    }
+    return m;
+  }, [items, entries, weights]);
+  const pickedEntries = useMemo(() => entries.filter((e) => picked.has(e.path)), [entries, picked]);
+
   // "바꾸기 전" 값은 파일을 읽어서 채운다(분석한 곡만, 한 번씩)
   useEffect(() => {
     let live = true;
@@ -167,6 +183,7 @@ export function FolderWorkspace() {
     setBusy('되돌리는 중…');
     try {
       const res = await undoJournal(j);
+      setUndoCount((n) => n + 1);
       await updateJournal(j, j.items.filter((it) => res.skipped.some((s) => s.path === it.path)));
       setReport({ ok: `${res.restored.length}곡을 적용 전으로 되돌렸습니다.`, problems: res.skipped.map((s) => `${s.path}: ${s.reason}`) });
       await refreshJournals();
@@ -213,7 +230,20 @@ export function FolderWorkspace() {
       {visible.length > 500 && <p className="small muted">검색 결과 {visible.length.toLocaleString()}곡 중 처음 500곡만 보여 줍니다. 전체 선택은 모든 검색 결과에 적용됩니다.</p>}
     </>}
 
-    {(reviewed.length > 0 || waiting > 0) && <div className="fw-preview">
+    {/* 다시 훑는 동안에도 패널을 유지한다(적용 결과·내보내기 안내가 사라지지 않게) */}
+    {entries.length > 0 && dir && <div className="fw-tabs" role="tablist">
+      <button role="tab" aria-selected={mode === 'tags'} className={mode === 'tags' ? 'on' : ''} onClick={() => setMode('tags')}>키·에너지 태그 쓰기</button>
+      <button role="tab" aria-selected={mode === 'rename'} className={mode === 'rename' ? 'on' : ''} onClick={() => setMode('rename')}>파일명 바꾸기</button>
+    </div>}
+
+    {mode === 'rename' && dir && entries.length > 0 &&
+      <RenamePanel resetKey={undoCount} dir={dir} entries={entries} targets={pickedEntries} analyzed={analyzedValues} library={library}
+        onApplied={async () => { await refreshJournals(); await scan(dir); }} />}
+
+    {mode === 'tags' && entries.length > 0 && !(reviewed.length > 0 || waiting > 0) && !progress &&
+      <p className="small muted">위 목록에서 곡을 골라 분석하면, 파일에 쓸 키·에너지가 여기 미리보기로 나와요.</p>}
+
+    {mode === 'tags' && (reviewed.length > 0 || waiting > 0) && <div className="fw-preview">
       <h3>바뀔 내용 미리보기</h3>
       <p className="small">
         바뀜 <b>{summary.ready}</b> · 그대로 {summary.unchanged} · 막힘 <span className={summary.blocked ? 'warn' : ''}>{summary.blocked}</span>
@@ -253,17 +283,17 @@ export function FolderWorkspace() {
 
     {busy && <p className="small" role="status">{busy}</p>}
     {report && <div className="fw-report" role="status">
-      <p className="small ok">{report.ok}</p>
+      {report.ok && <p className="small ok">{report.ok}</p>}
       {report.problems.length > 0 && <ul className="small warn">{report.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
     </div>}
 
     {folderJournals.length > 0 && <div className="fw-journal">
       <h3>적용 기록</h3>
       {folderJournals.map((j) => <div key={j.id} className="fw-actions">
-        <span className="small">{new Date(j.at).toLocaleString()} · {j.items.length}곡 · 백업 {BACKUP_DIR}/{j.id}</span>
+        <span className="small">{new Date(j.at).toLocaleString()} · {j.items[0]?.kind === 'rename' ? `이름 바꾸기 ${j.items.length}곡` : `태그 쓰기 ${j.items.length}곡 · 백업 ${BACKUP_DIR}/${j.id}`}</span>
         <button className="ghost sm" onClick={() => undo(j)} disabled={!!busy}>되돌리기</button>
       </div>)}
-      <p className="small muted">되돌린 곡의 백업은 지웁니다. 적용한 뒤 다른 프로그램이 고친 파일은 되돌리지 않고 알려 드려요. 백업 폴더는 확인이 끝나면 직접 지우셔도 됩니다.</p>
+      <p className="small muted">이름 바꾸기는 원래 이름으로, 태그 쓰기는 백업으로 되돌립니다(되돌린 곡의 백업은 지워요). 적용한 뒤 다른 프로그램이 고친 파일은 되돌리지 않고 알려 드려요. 백업 폴더는 확인이 끝나면 직접 지우셔도 됩니다.</p>
     </div>}
   </section>;
 }

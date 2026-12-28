@@ -673,3 +673,9 @@
 .fw-confirm p, .fw-report p { margin: 0; }
 .fw-report ul { margin: 4px 0 0; padding-left: 18px; }
 .fw-journal { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.fw-tabs { display: flex; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.fw-tabs button { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; color: inherit; cursor: pointer; font: inherit; font-size: 13px; }
+.fw-tabs button.on { border-color: var(--acc, currentColor); font-weight: 600; }
+.fw-rename-rule { display: flex; flex-direction: column; gap: 6px; }
+.fw-rename-rule input:not([type]) { width: 100%; max-width: 560px; font-family: ui-monospace, monospace; }
+.fw-rename-rule p { margin: 0; }

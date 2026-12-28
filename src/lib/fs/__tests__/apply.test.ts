@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { keyTagValue, toCamelot } from '../../library/keys';
-import { applyTagChanges, BACKUP_DIR, undoJournal } from '../apply';
+import { applyRenames, applyTagChanges, BACKUP_DIR, undoJournal, type JournalItem } from '../apply';
 import { scanFolder, type DirHandleLike, type FileHandleLike } from '../folder';
 import { readAnalysisTags } from '../read-tags';
 
 /** 쓰기까지 되는 메모리 폴더. 파일을 쓸 때마다 수정 시각이 1씩 오른다. */
 let clock = 1000;
 type Node = { kind: 'file'; data: Uint8Array; mtime: number } | { kind: 'dir'; kids: Map<string, Node> };
+/** move: Chrome처럼 FileSystemFileHandle.move()를 흉내 낸다(수정 시각 유지). 기본은 없음 → 복사로 대신 */
+let withMove = false;
 function dirHandle(name: string, node: Extract<Node, { kind: 'dir' }>): DirHandleLike {
   const fileHandle = (n: string, f: Extract<Node, { kind: 'file' }>, opts: { failWrite?: boolean } = {}): FileHandleLike => ({
     kind: 'file', name: n,
+    ...(withMove ? { move: async (to: string) => { if (node.kids.has(to)) throw new DOMException('있음', 'InvalidModificationError'); node.kids.delete(n); node.kids.set(to, f); } } : {}),
     getFile: async () => new File([f.data as BlobPart], n, { lastModified: f.mtime }),
     createWritable: async () => {
       let buf: Uint8Array | undefined;
@@ -39,6 +42,7 @@ function dirHandle(name: string, node: Extract<Node, { kind: 'dir' }>): DirHandl
   };
 }
 
+const backupOf = (i: JournalItem) => (i.kind === 'rename' ? '' : i.backup);
 const mp3 = () => new Uint8Array([0xff, 0xfb, 0x90, 0, ...new Uint8Array(200).map((_, i) => i)]);
 function music() {
   const sub: Node = { kind: 'dir', kids: new Map([['b.mp3', { kind: 'file', data: mp3(), mtime: 1 }], ['FAIL.mp3', { kind: 'file', data: mp3(), mtime: 1 }]]) };
@@ -116,8 +120,62 @@ describe('undoJournal', () => {
     expect(await bytesOf(dir, 'a.mp3')).toEqual(mp3());
     expect(readAnalysisTags(await bytesOf(dir, 'House/b.mp3'), 'b.mp3').key).toBe('8A (Am)');
     // 되돌린 곡의 백업만 지우고, 건너뛴 곡의 백업은 남긴다
-    const b = res.journal!.items.find((i) => i.path === 'House/b.mp3')!.backup;
+    const b = backupOf(res.journal!.items.find((i) => i.path === 'House/b.mp3')!);
     expect(await bytesOf(dir, b)).toEqual(mp3());
-    await expect(bytesOf(dir, res.journal!.items.find((i) => i.path === 'a.mp3')!.backup)).rejects.toThrow();
+    await expect(bytesOf(dir, backupOf(res.journal!.items.find((i) => i.path === 'a.mp3')!))).rejects.toThrow();
+  });
+});
+
+describe('applyRenames', () => {
+  const names = (root: Extract<Node, { kind: 'dir' }>) => [...root.kids.keys()].sort();
+
+  it('복사로 이름을 바꾸고(move 없음) 되돌린다', async () => {
+    withMove = false;
+    const { root, dir } = music();
+    const [a] = await scanFolder(dir);
+    const res = await applyRenames(dir, [{ entry: a, to: 'Artist - Song.mp3' }]);
+    expect(res.done).toEqual([{ from: 'a.mp3', to: 'Artist - Song.mp3' }]);
+    expect(names(root)).toEqual(['Artist - Song.mp3', 'House']);
+    expect(await bytesOf(dir, 'Artist - Song.mp3')).toEqual(mp3());
+    expect(res.journal?.items[0]).toMatchObject({ kind: 'rename', path: 'Artist - Song.mp3', from: 'a.mp3' });
+
+    const undo = await undoJournal(res.journal!);
+    expect(undo.restored).toEqual(['a.mp3']);
+    expect(names(root)).toEqual(['House', 'a.mp3']);
+    expect(await bytesOf(dir, 'a.mp3')).toEqual(mp3());
+  });
+
+  it('move()가 있으면 쓰고, 하위 폴더 경로를 유지한다', async () => {
+    withMove = true;
+    try {
+      const { root, dir } = music();
+      const b = (await scanFolder(dir)).find((e) => e.name === 'b.mp3')!;
+      const res = await applyRenames(dir, [{ entry: b, to: 'B side.mp3' }]);
+      expect(res.done).toEqual([{ from: 'House/b.mp3', to: 'House/B side.mp3' }]);
+      const sub = root.kids.get('House') as Extract<Node, { kind: 'dir' }>;
+      expect((sub.kids.get('B side.mp3') as { mtime: number }).mtime).toBe(1); // move는 수정 시각을 그대로 둔다
+    } finally { withMove = false; }
+  });
+
+  it('이미 있는 이름이면 하지 않고, 대소문자만 바꾸는 건 임시 이름을 거쳐 한다', async () => {
+    const { root, dir } = music();
+    const entries = await scanFolder(dir);
+    const b = entries.find((e) => e.name === 'b.mp3')!;
+    const blocked = await applyRenames(dir, [{ entry: b, to: 'FAIL.mp3' }]);
+    expect(blocked.failed[0].reason).toMatch(/이미 있습니다/);
+    expect(blocked.journal).toBeUndefined();
+
+    const res = await applyRenames(dir, [{ entry: entries[0], to: 'A.mp3' }]);
+    expect(res.done[0].to).toBe('A.mp3');
+    expect(names(root)).toEqual(['A.mp3', 'House']);
+  });
+
+  it('훑은 뒤 바뀐 파일은 이름을 바꾸지 않는다', async () => {
+    const { root, dir } = music();
+    const [a] = await scanFolder(dir);
+    (root.kids.get('a.mp3') as { mtime: number }).mtime = 5;
+    const res = await applyRenames(dir, [{ entry: a, to: 'x.mp3' }]);
+    expect(res.failed[0].reason).toMatch(/다시 훑어/);
+    expect(names(root)).toEqual(['House', 'a.mp3']);
   });
 });

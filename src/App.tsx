@@ -215,7 +215,7 @@ export default function App() {
       </header>
 
       {route === 'folder' ? (
-        <FolderView />
+        <FolderView library={library} />
       ) : route === 'audio' ? (
         <AudioView library={library} />
       ) : route === 'convert' ? (
