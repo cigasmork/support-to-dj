@@ -679,3 +679,8 @@
 .fw-rename-rule { display: flex; flex-direction: column; gap: 6px; }
 .fw-rename-rule input:not([type]) { width: 100%; max-width: 560px; font-family: ui-monospace, monospace; }
 .fw-rename-rule p { margin: 0; }
+.fw-dupes { display: flex; flex-direction: column; gap: 8px; max-height: 560px; overflow: auto; }
+.fw-group { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.fw-group.fw-similar { border-style: dashed; }
+.fw-dupe-row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.fw-dupe-row .fw-path { flex: 1; min-width: 200px; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { keyTagValue, toCamelot } from '../../library/keys';
-import { applyRenames, applyTagChanges, BACKUP_DIR, undoJournal, type JournalItem } from '../apply';
-import { scanFolder, type DirHandleLike, type FileHandleLike } from '../folder';
+import { applyRenames, applyTagChanges, applyTrash, BACKUP_DIR, undoJournal, type JournalItem } from '../apply';
+import { scanFolder, TRASH_DIR, type DirHandleLike, type FileHandleLike } from '../folder';
 import { readAnalysisTags } from '../read-tags';
 
 /** 쓰기까지 되는 메모리 폴더. 파일을 쓸 때마다 수정 시각이 1씩 오른다. */
@@ -12,7 +12,7 @@ let withMove = false;
 function dirHandle(name: string, node: Extract<Node, { kind: 'dir' }>): DirHandleLike {
   const fileHandle = (n: string, f: Extract<Node, { kind: 'file' }>, opts: { failWrite?: boolean } = {}): FileHandleLike => ({
     kind: 'file', name: n,
-    ...(withMove ? { move: async (to: string) => { if (node.kids.has(to)) throw new DOMException('있음', 'InvalidModificationError'); node.kids.delete(n); node.kids.set(to, f); } } : {}),
+    ...(withMove ? { move: async (to: string | DirHandleLike) => { if (typeof to !== 'string') throw new TypeError('다른 폴더로는 못 옮김(복사로 대신)'); if (node.kids.has(to)) throw new DOMException('있음', 'InvalidModificationError'); node.kids.delete(n); node.kids.set(to, f); } } : {}),
     getFile: async () => new File([f.data as BlobPart], n, { lastModified: f.mtime }),
     createWritable: async () => {
       let buf: Uint8Array | undefined;
@@ -42,7 +42,7 @@ function dirHandle(name: string, node: Extract<Node, { kind: 'dir' }>): DirHandl
   };
 }
 
-const backupOf = (i: JournalItem) => (i.kind === 'rename' ? '' : i.backup);
+const backupOf = (i: JournalItem) => ('backup' in i ? i.backup : '');
 const mp3 = () => new Uint8Array([0xff, 0xfb, 0x90, 0, ...new Uint8Array(200).map((_, i) => i)]);
 function music() {
   const sub: Node = { kind: 'dir', kids: new Map([['b.mp3', { kind: 'file', data: mp3(), mtime: 1 }], ['FAIL.mp3', { kind: 'file', data: mp3(), mtime: 1 }]]) };
@@ -177,5 +177,44 @@ describe('applyRenames', () => {
     const res = await applyRenames(dir, [{ entry: a, to: 'x.mp3' }]);
     expect(res.failed[0].reason).toMatch(/다시 훑어/);
     expect(names(root)).toEqual(['House', 'a.mp3']);
+  });
+});
+
+describe('applyTrash', () => {
+  it('휴지통 폴더로 옮기고(폴더 구조 유지, 같은 이름이면 번호) 되돌린다', async () => {
+    withMove = true; // 다른 폴더로의 move는 가짜에서 실패 → 복사로 대신하는 길도 함께 시험
+    try {
+      const { root, dir } = music();
+      const entries = await scanFolder(dir);
+      const b = entries.find((e) => e.name === 'b.mp3')!;
+      const res = await applyTrash(dir, [b]);
+      expect(res.done).toEqual([{ from: 'House/b.mp3', to: `${TRASH_DIR}/House/b.mp3` }]);
+      expect(await bytesOf(dir, `${TRASH_DIR}/House/b.mp3`)).toEqual(mp3());
+      expect([...(root.kids.get('House') as Extract<Node, { kind: 'dir' }>).kids.keys()]).toEqual(['FAIL.mp3']);
+      expect((await scanFolder(dir)).map((e) => e.path)).toEqual(['a.mp3', 'House/FAIL.mp3']); // 휴지통은 목록에서 빠진다
+
+      // 같은 경로를 또 휴지통에 넣으면 번호를 붙인다
+      const sub = root.kids.get('House') as Extract<Node, { kind: 'dir' }>;
+      sub.kids.set('b.mp3', { kind: 'file', data: mp3(), mtime: 1 });
+      const again = await applyTrash(dir, [(await scanFolder(dir)).find((e) => e.path === 'House/b.mp3')!]);
+      expect(again.done[0].to).toBe(`${TRASH_DIR}/House/b (2).mp3`);
+
+      // 첫 번째를 되돌리면 원래 자리로, 두 번째는 그 자리가 차 있어서 되돌리지 않는다
+      expect((await undoJournal(res.journal!)).restored).toEqual(['House/b.mp3']);
+      const second = await undoJournal(again.journal!);
+      expect(second.restored).toEqual([]);
+      expect(second.skipped[0].reason).toMatch(/같은 이름의 파일이 생겨서/);
+      expect(await bytesOf(dir, `${TRASH_DIR}/House/b (2).mp3`)).toEqual(mp3()); // 휴지통에 그대로 남는다
+    } finally { withMove = false; }
+  });
+
+  it('되돌리면 원래 자리로 돌아온다', async () => {
+    const { dir } = music();
+    const [a] = await scanFolder(dir);
+    const res = await applyTrash(dir, [a]);
+    expect((await scanFolder(dir)).map((e) => e.path)).not.toContain('a.mp3');
+    const undo = await undoJournal(res.journal!);
+    expect(undo.restored).toEqual(['a.mp3']);
+    expect(await bytesOf(dir, 'a.mp3')).toEqual(mp3());
   });
 });

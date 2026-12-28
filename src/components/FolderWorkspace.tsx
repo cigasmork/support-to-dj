@@ -12,6 +12,7 @@ import { reviewPlan, summarizePlan, type Change, type Reviewed } from '../lib/fs
 import { readAnalysisTags } from '../lib/fs/read-tags';
 import type { ParsedLibrary } from '../lib/library/types';
 import { loadEnergyWeights } from '../lib/store/db';
+import { DupesPanel } from './DupesPanel';
 import { RenamePanel, type AnalyzedValues } from './RenamePanel';
 
 /* 화면을 떠났다 돌아와도 남도록 컴포넌트 밖에 둔다(새로 고침하면 폴더만 기억하고 목록은 다시 훑는다). */
@@ -27,7 +28,7 @@ const show = (t: AnalysisTags, k: keyof AnalysisTags) => (t[k] === undefined || 
 const STATUS: Record<Reviewed['status'], string> = { ready: '바뀜', unchanged: '그대로', blocked: '막힘' };
 
 export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
-  const [mode, setMode] = useState<'tags' | 'rename'>('tags');
+  const [mode, setMode] = useState<'tags' | 'rename' | 'dupes'>('tags');
   const [undoCount, setUndoCount] = useState(0); // 되돌리면 이름 바꾸기 패널의 지난 결과를 지운다
   const [dir, setDir] = useState(kept.dir);
   const [access, setAccess] = useState<Access>(kept.dir ? 'granted' : 'none');
@@ -234,7 +235,12 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
     {entries.length > 0 && dir && <div className="fw-tabs" role="tablist">
       <button role="tab" aria-selected={mode === 'tags'} className={mode === 'tags' ? 'on' : ''} onClick={() => setMode('tags')}>키·에너지 태그 쓰기</button>
       <button role="tab" aria-selected={mode === 'rename'} className={mode === 'rename' ? 'on' : ''} onClick={() => setMode('rename')}>파일명 바꾸기</button>
+      <button role="tab" aria-selected={mode === 'dupes'} className={mode === 'dupes' ? 'on' : ''} onClick={() => setMode('dupes')}>중복 정리</button>
     </div>}
+
+    {mode === 'dupes' && dir && entries.length > 0 &&
+      <DupesPanel resetKey={undoCount} dir={dir} entries={entries} library={library}
+        onApplied={async () => { await refreshJournals(); await scan(dir); }} />}
 
     {mode === 'rename' && dir && entries.length > 0 &&
       <RenamePanel resetKey={undoCount} dir={dir} entries={entries} targets={pickedEntries} analyzed={analyzedValues} library={library}
@@ -290,10 +296,10 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
     {folderJournals.length > 0 && <div className="fw-journal">
       <h3>적용 기록</h3>
       {folderJournals.map((j) => <div key={j.id} className="fw-actions">
-        <span className="small">{new Date(j.at).toLocaleString()} · {j.items[0]?.kind === 'rename' ? `이름 바꾸기 ${j.items.length}곡` : `태그 쓰기 ${j.items.length}곡 · 백업 ${BACKUP_DIR}/${j.id}`}</span>
+        <span className="small">{new Date(j.at).toLocaleString()} · {j.items[0]?.kind === 'rename' ? `이름 바꾸기 ${j.items.length}곡` : j.items[0]?.kind === 'trash' ? `휴지통으로 옮기기 ${j.items.length}개` : `태그 쓰기 ${j.items.length}곡 · 백업 ${BACKUP_DIR}/${j.id}`}</span>
         <button className="ghost sm" onClick={() => undo(j)} disabled={!!busy}>되돌리기</button>
       </div>)}
-      <p className="small muted">이름 바꾸기는 원래 이름으로, 태그 쓰기는 백업으로 되돌립니다(되돌린 곡의 백업은 지워요). 적용한 뒤 다른 프로그램이 고친 파일은 되돌리지 않고 알려 드려요. 백업 폴더는 확인이 끝나면 직접 지우셔도 됩니다.</p>
+      <p className="small muted">이름 바꾸기는 원래 이름으로, 휴지통으로 옮긴 파일은 원래 자리로, 태그 쓰기는 백업으로 되돌립니다(되돌린 곡의 백업은 지워요). 적용한 뒤 다른 프로그램이 고친 파일은 되돌리지 않고 알려 드려요. 백업 폴더는 확인이 끝나면 직접 지우셔도 됩니다.</p>
     </div>}
   </section>;
 }

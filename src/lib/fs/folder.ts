@@ -16,8 +16,8 @@ export interface FileHandleLike {
   name: string;
   getFile(): Promise<File>;
   createWritable?(): Promise<{ write(d: BlobPart): Promise<void>; close(): Promise<void>; abort?(): Promise<void> }>;
-  /** 같은 폴더 안 이름 바꾸기(Chrome). 내 컴퓨터 폴더에서는 지원하지 않는 버전도 있다 */
-  move?(name: string): Promise<void>;
+  /** 이름 바꾸기·다른 폴더로 옮기기(Chrome). 내 컴퓨터 폴더에서는 지원하지 않는 버전도 있다 */
+  move?(a: string | DirHandleLike, b?: string): Promise<void>;
 }
 export interface DirHandleLike {
   kind: 'directory';

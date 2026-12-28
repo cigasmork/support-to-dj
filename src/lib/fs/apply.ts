@@ -5,7 +5,7 @@
  * 브라우저는 임시 파일에 먼저 쓰고 close()할 때 바꿔치기하므로, 중간에 실패해도 원본이 반쯤 쓰이지 않는다.
  */
 import { writeAnalysisTags, type AnalysisTags } from '../audio/tag-write';
-import { BACKUP_DIR, type DirHandleLike, type FileHandleLike, type FolderEntry } from './folder';
+import { BACKUP_DIR, TRASH_DIR, type DirHandleLike, type FileHandleLike, type FolderEntry } from './folder';
 import { readAnalysisTags } from './read-tags';
 
 export { BACKUP_DIR };
@@ -20,15 +20,9 @@ export type JournalItem =
       size: number;
       lastModified: number;
     }
-  | {
-      kind: 'rename';
-      /** 바꾼 뒤 경로 */
-      path: string;
-      /** 바꾸기 전 경로 */
-      from: string;
-      size: number;
-      lastModified: number;
-    };
+  /** rename: 같은 폴더 안 이름 바꾸기, trash: 휴지통 폴더로 옮기기. path는 옮긴 뒤, from은 옮기기 전 경로 */
+  | { kind: 'rename'; path: string; from: string; size: number; lastModified: number }
+  | { kind: 'trash'; path: string; from: string; size: number; lastModified: number };
 
 export interface Journal {
   id: string;
@@ -120,7 +114,7 @@ export async function applyTagChanges(
   if (items.length) {
     result.journal = { id, at: now.toISOString(), root, rootName: root.name, items };
     // 브라우저 저장소가 지워져도 사람이 보고 되돌릴 수 있게 백업 폴더에도 적어 둔다
-    const note = { at: result.journal.at, folder: root.name, files: items.map((it) => ({ path: it.path, backup: it.kind === 'rename' ? undefined : it.backup })) };
+    const note = { at: result.journal.at, folder: root.name, files: items.map((it) => ({ path: it.path, backup: 'backup' in it ? it.backup : undefined })) };
     await writeAt(root, `${BACKUP_DIR}/${id}/기록.json`, new TextEncoder().encode(JSON.stringify(note, null, 2))).catch(() => undefined);
   }
   return result;
@@ -144,6 +138,14 @@ export async function undoJournal(j: Journal): Promise<UndoResult> {
         const back = splitPath(it.from).name;
         const dir = await dirAt(j.root, dirs, false);
         await renameIn(dir, target, name, back);
+        out.restored.push(it.from);
+        continue;
+      }
+      if (it.kind === 'trash') {
+        const to = splitPath(it.from);
+        const dest = await dirAt(j.root, to.dirs, true);
+        if (await exists(dest, to.name)) throw new Error('원래 자리에 같은 이름의 파일이 생겨서 되돌리지 않았습니다.');
+        await moveAcross(await dirAt(j.root, dirs, false), target, name, dest, to.name);
         out.restored.push(it.from);
         continue;
       }
@@ -279,5 +281,76 @@ export async function applyRenames(
   }
   opts.onProgress?.(changes.length, changes.length);
   if (items.length) result.journal = { id: `${runId(now)}-rename`, at: now.toISOString(), root, rootName: root.name, items };
+  return result;
+}
+
+/* ---------- 휴지통 폴더로 옮기기(중복 정리) ---------- */
+
+/** 다른 폴더로 옮기기. move(폴더, 이름)이 되면 그걸 쓰고, 안 되면 복사한 뒤 원래 파일을 지운다 */
+async function moveAcross(fromDir: DirHandleLike, h: FileHandleLike, name: string, toDir: DirHandleLike, toName: string): Promise<FileHandleLike> {
+  if (h.move) {
+    try {
+      await h.move(toDir, toName);
+      return await toDir.getFileHandle(toName);
+    } catch { /* 이 브라우저가 내 컴퓨터 폴더에서 move()를 못 하면 복사로 */ }
+  }
+  if (!fromDir.removeEntry || !toDir.removeEntry) throw new Error('이 브라우저에서는 파일을 옮길 수 없습니다.');
+  const src = await h.getFile();
+  const target = await toDir.getFileHandle(toName, { create: true });
+  try {
+    await writeFile(target, src);
+    if ((await target.getFile()).size !== src.size) throw new Error('복사한 파일 크기가 원본과 다릅니다.');
+    await fromDir.removeEntry(name);
+  } catch (e) {
+    await toDir.removeEntry(toName).catch(() => undefined);
+    throw new Error(`옮기지 못했습니다(다른 프로그램에서 열려 있을 수 있어요): ${e instanceof Error ? e.message : e}`);
+  }
+  return target;
+}
+
+/** 휴지통 안에 같은 경로가 이미 있으면 "이름 (2).mp3"처럼 비어 있는 이름 */
+async function freeName(dir: DirHandleLike, name: string): Promise<string> {
+  if (!(await exists(dir, name))) return name;
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+  for (let i = 2; i < 1000; i++) { const n = `${base} (${i})${ext}`; if (!(await exists(dir, n))) return n; }
+  throw new Error('휴지통에 같은 이름이 너무 많습니다.');
+}
+
+export interface TrashResult {
+  done: { from: string; to: string }[];
+  failed: { path: string; reason: string }[];
+  journal?: Journal;
+}
+
+/** 파일을 지우지 않고 고른 폴더 안 휴지통 폴더로 옮긴다(원래 폴더 구조 유지). 되돌리기 기록을 남긴다 */
+export async function applyTrash(
+  root: DirHandleLike,
+  entries: FolderEntry[],
+  opts: { now?: Date; onProgress?: (done: number, total: number) => void } = {},
+): Promise<TrashResult> {
+  const now = opts.now ?? new Date();
+  const result: TrashResult = { done: [], failed: [] };
+  const items: JournalItem[] = [];
+  let n = 0;
+  for (const entry of entries) {
+    opts.onProgress?.(n++, entries.length);
+    try {
+      const file = await entry.handle.getFile();
+      if (file.size !== entry.size || file.lastModified !== entry.lastModified) throw new Error('폴더를 훑은 뒤에 파일이 바뀌었습니다. 다시 훑어 주세요.');
+      const { dirs } = splitPath(entry.path);
+      const dest = await dirAt(root, [TRASH_DIR, ...dirs], true);
+      const toName = await freeName(dest, entry.name);
+      const moved = await moveAcross(entry.parent, entry.handle, entry.name, dest, toName);
+      const after = await moved.getFile();
+      const to = [TRASH_DIR, ...dirs, toName].join('/');
+      items.push({ kind: 'trash', path: to, from: entry.path, size: after.size, lastModified: after.lastModified });
+      result.done.push({ from: entry.path, to });
+    } catch (e) {
+      result.failed.push({ path: entry.path, reason: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  opts.onProgress?.(entries.length, entries.length);
+  if (items.length) result.journal = { id: `${runId(now)}-trash`, at: now.toISOString(), root, rootName: root.name, items };
   return result;
 }
