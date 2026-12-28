@@ -684,3 +684,9 @@
 .fw-group.fw-similar { border-style: dashed; }
 .fw-dupe-row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .fw-dupe-row .fw-path { flex: 1; min-width: 200px; }
+.fw-prefix { display: flex; flex-direction: column; gap: 4px; }
+.fw-prefix input { max-width: 560px; font-family: ui-monospace, monospace; }
+.fw-recon { display: flex; flex-direction: column; gap: 6px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.fw-recon h4 { margin: 0; font-size: 14px; }
+.fw-recon select { max-width: 100%; }
+.fw-orphans { max-height: 240px; overflow: auto; margin: 0; padding-left: 18px; }

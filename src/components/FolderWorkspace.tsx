@@ -13,6 +13,7 @@ import { readAnalysisTags } from '../lib/fs/read-tags';
 import type { ParsedLibrary } from '../lib/library/types';
 import { loadEnergyWeights } from '../lib/store/db';
 import { DupesPanel } from './DupesPanel';
+import { ReconcilePanel } from './ReconcilePanel';
 import { RenamePanel, type AnalyzedValues } from './RenamePanel';
 
 /* 화면을 떠났다 돌아와도 남도록 컴포넌트 밖에 둔다(새로 고침하면 폴더만 기억하고 목록은 다시 훑는다). */
@@ -28,7 +29,7 @@ const show = (t: AnalysisTags, k: keyof AnalysisTags) => (t[k] === undefined || 
 const STATUS: Record<Reviewed['status'], string> = { ready: '바뀜', unchanged: '그대로', blocked: '막힘' };
 
 export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
-  const [mode, setMode] = useState<'tags' | 'rename' | 'dupes'>('tags');
+  const [mode, setMode] = useState<'tags' | 'rename' | 'dupes' | 'reconcile'>('tags');
   const [undoCount, setUndoCount] = useState(0); // 되돌리면 이름 바꾸기 패널의 지난 결과를 지운다
   const [dir, setDir] = useState(kept.dir);
   const [access, setAccess] = useState<Access>(kept.dir ? 'granted' : 'none');
@@ -236,7 +237,10 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
       <button role="tab" aria-selected={mode === 'tags'} className={mode === 'tags' ? 'on' : ''} onClick={() => setMode('tags')}>키·에너지 태그 쓰기</button>
       <button role="tab" aria-selected={mode === 'rename'} className={mode === 'rename' ? 'on' : ''} onClick={() => setMode('rename')}>파일명 바꾸기</button>
       <button role="tab" aria-selected={mode === 'dupes'} className={mode === 'dupes' ? 'on' : ''} onClick={() => setMode('dupes')}>중복 정리</button>
+      <button role="tab" aria-selected={mode === 'reconcile'} className={mode === 'reconcile' ? 'on' : ''} onClick={() => setMode('reconcile')}>라이브러리 대조</button>
     </div>}
+
+    {mode === 'reconcile' && dir && entries.length > 0 && <ReconcilePanel dirName={dir.name} entries={entries} library={library} />}
 
     {mode === 'dupes' && dir && entries.length > 0 &&
       <DupesPanel resetKey={undoCount} dir={dir} entries={entries} library={library}
