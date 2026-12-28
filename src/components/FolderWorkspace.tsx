@@ -3,13 +3,14 @@
  * 쓰기 전에 원본을 백업 폴더에 복사하고, 되돌리기 기록을 남긴다.
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { audioSession } from '../lib/audio/session';
+import { audioSession, sharedAnalyzer } from '../lib/audio/session';
 import { DEFAULT_ENERGY_WEIGHTS, type EnergyWeights } from '../lib/audio/structure';
 import { tagsFromAnalysis, type AnalysisTags } from '../lib/audio/tag-write';
 import { applyTagChanges, BACKUP_DIR, listJournals, saveJournal, undoJournal, updateJournal, type Journal } from '../lib/fs/apply';
 import { ensurePermission, forgetFolder, pickFolder, recallFolder, rememberFolder, scanFolder, type DirHandleLike, type FolderEntry, type ScanProgress } from '../lib/fs/folder';
 import { reviewPlan, summarizePlan, type Change, type Reviewed } from '../lib/fs/plan';
-import { readAnalysisTags } from '../lib/fs/read-tags';
+import { createBatch, etaSec } from '../lib/fs/batch-analyze';
+import { readFileTags } from '../lib/fs/rename';
 import type { ParsedLibrary } from '../lib/library/types';
 import { loadEnergyWeights } from '../lib/store/db';
 import { DupesPanel } from './DupesPanel';
@@ -23,6 +24,11 @@ let kept: { dir?: DirHandleLike; entries: FolderEntry[] } = { entries: [] };
 const pathOfFile = new WeakMap<File, string>();
 /** 경로 → 지금 파일에 들어 있는 키·에너지(파일 크기·수정 시각이 같을 때만 다시 쓴다) */
 const beforeCache = new Map<string, { stamp: string; tags: AnalysisTags }>();
+
+/** 폴더 전체 분석(화면을 떠나도 계속 돈다) */
+const batch = createBatch({ analyze: (f) => sharedAnalyzer().analyze(f, () => undefined), readTags: readFileTags });
+const PREVIEW_ROWS = 500;
+const clock = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)}시간 ${Math.round((sec % 3600) / 60)}분` : sec >= 60 ? `${Math.round(sec / 60)}분` : `${sec}초`);
 
 type Access = 'none' | 'remembered' | 'granted';
 const stamp = (e: FolderEntry) => `${e.size}:${e.lastModified}`;
@@ -43,6 +49,8 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
   const [before, setBefore] = useState(0); // beforeCache가 채워질 때마다 다시 그리기
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const items = useSyncExternalStore(audioSession.subscribe, audioSession.get);
+  const batchState = useSyncExternalStore(batch.subscribe, batch.get);
+  const [skipTagged, setSkipTagged] = useState(true);
   const [backup, setBackup] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<string>(); // 적용·되돌리기 중 진행 문구
@@ -114,8 +122,14 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
       if (!entry || !it.result) continue;
       out.push({ entry, after: tagsFromAnalysis(it.result, weights) });
     }
+    // 폴더 전체 분석 결과(곡 골라 분석한 결과가 있으면 그쪽을 쓴다)
+    const seen = new Set(out.map((a) => a.entry.path));
+    for (const entry of entries) {
+      const r = seen.has(entry.path) ? undefined : batch.resultOf(entry);
+      if (r) out.push({ entry, after: tagsFromAnalysis(r, weights) });
+    }
     return out;
-  }, [items, entries, weights]);
+  }, [items, entries, weights, batchState]);
 
   const analyzedValues = useMemo((): AnalyzedValues => {
     const byPath = new Set(entries.map((e) => e.path));
@@ -125,8 +139,12 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
       if (!path || !byPath.has(path) || !it.result) continue;
       m.set(path, { camelot: it.result.key?.camelot, bpm: it.result.tempo?.bpm, energy: tagsFromAnalysis(it.result, weights).energy });
     }
+    for (const e of entries) {
+      const r = m.has(e.path) ? undefined : batch.resultOf(e);
+      if (r) m.set(e.path, { camelot: r.key?.camelot, bpm: r.bpm, energy: tagsFromAnalysis(r, weights).energy });
+    }
     return m;
-  }, [items, entries, weights]);
+  }, [items, entries, weights, batchState]);
   const pickedEntries = useMemo(() => entries.filter((e) => picked.has(e.path)), [entries, picked]);
 
   // "바꾸기 전" 값은 파일을 읽어서 채운다(분석한 곡만, 한 번씩)
@@ -136,9 +154,9 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
       for (const a of analyzed) {
         const c = beforeCache.get(a.entry.path);
         if (c?.stamp === stamp(a.entry)) continue;
-        // 분석에 넘긴 File은 그 시점의 사본이라, 원본을 고친 뒤에는 폴더에서 다시 읽는다
+        // 분석에 넘긴 File은 그 시점의 사본이라, 원본을 고친 뒤에는 폴더에서 다시 읽는다(태그 부분만)
         let tags: AnalysisTags = {};
-        try { tags = readAnalysisTags(new Uint8Array(await (await a.entry.handle.getFile()).arrayBuffer()), a.entry.name); } catch { /* 읽을 수 없으면 빈 값 */ }
+        try { const t = await readFileTags(await a.entry.handle.getFile()); tags = { key: t.key, energy: t.energy }; } catch { /* 읽을 수 없으면 빈 값 */ }
         beforeCache.set(a.entry.path, { stamp: stamp(a.entry), tags });
         if (live) setBefore((n) => n + 1);
       }
@@ -256,8 +274,28 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
       <RenamePanel resetKey={undoCount} dir={dir} entries={entries} targets={pickedEntries} analyzed={analyzedValues} library={library}
         onApplied={async () => { await refreshJournals(); await scan(dir); }} />}
 
-    {mode === 'tags' && entries.length > 0 && !(reviewed.length > 0 || waiting > 0) && !progress &&
-      <p className="small muted">위 목록에서 곡을 골라 분석하면, 파일에 쓸 키·에너지가 여기 미리보기로 나와요.</p>}
+    {mode === 'tags' && entries.length > 0 && <div className="fw-batch">
+      <div className="fw-actions">
+        {!batchState.running
+          ? <button className="btn-acc" onClick={() => { setReport(undefined); batch.run(entries, { skipTagged }); }} disabled={!!busy || !!progress}>
+            폴더 전체 분석 ({entries.length.toLocaleString()}곡)</button>
+          : <button className="ghost" onClick={() => batch.stop()} disabled={batchState.stopping}>{batchState.stopping ? '지금 곡이 끝나면 멈춰요…' : '멈추기'}</button>}
+        <label className="small"><input type="checkbox" checked={skipTagged} disabled={batchState.running} onChange={(e) => setSkipTagged(e.target.checked)} /> 이미 키·에너지 태그가 있는 곡은 건너뛰기</label>
+      </div>
+      {batchState.total > 0 && <>
+        <progress max={batchState.total} value={batchState.done + batchState.skipped + batchState.failed.length} />
+        <p className="small" role="status">
+          {batchState.running ? '분석 중' : batchState.done + batchState.skipped + batchState.failed.length < batchState.total ? '멈춤' : '끝'} ·
+          {' '}{(batchState.done + batchState.skipped + batchState.failed.length).toLocaleString()}/{batchState.total.toLocaleString()}
+          {' '}(분석 {batchState.done.toLocaleString()} · 건너뜀 {batchState.skipped.toLocaleString()} · 실패 <span className={batchState.failed.length ? 'warn' : ''}>{batchState.failed.length}</span>)
+          {etaSec(batchState) !== undefined && ` · 남은 시간 약 ${clock(etaSec(batchState)!)}`}
+          {batchState.current && <span className="muted"> · {batchState.current}</span>}
+        </p>
+        {batchState.failed.length > 0 && <details className="small"><summary>실패한 곡 {batchState.failed.length}곡</summary>
+          <ul>{batchState.failed.slice(0, 200).map((f) => <li key={f.path}>{f.path} <span className="muted">· {f.reason}</span></li>)}</ul></details>}
+      </>}
+      <p className="small muted">한 곡씩 이 컴퓨터에서 분석해요(곡당 수 초~수십 초). 이 탭을 닫으면 멈추지만, 다시 돌리면 이미 분석한 곡은 저장된 결과로 바로 넘어가요. 분석이 끝난 곡부터 아래 미리보기에 나오고, 확인한 뒤에만 파일에 씁니다. 목록에서 몇 곡만 골라 "선택한 곡 분석"을 써도 돼요.</p>
+    </div>}
 
     {mode === 'tags' && (reviewed.length > 0 || waiting > 0) && <div className="fw-preview">
       <h3>바뀔 내용 미리보기</h3>
@@ -267,7 +305,7 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
       </p>
       <table className="fw-table">
         <thead><tr><th></th><th>파일</th><th>키</th><th>에너지</th><th>상태</th></tr></thead>
-        <tbody>{reviewed.map((r) => {
+        <tbody>{reviewed.slice(0, PREVIEW_ROWS).map((r) => {
           const c = r.change;
           if (c.kind !== 'tags') return null;
           const on = r.status === 'ready' && !excluded.has(c.path);
@@ -281,8 +319,9 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
           </tr>;
         })}</tbody>
       </table>
+      {reviewed.length > PREVIEW_ROWS && <p className="small muted">{reviewed.length.toLocaleString()}곡 중 처음 {PREVIEW_ROWS}곡만 보여 줍니다. 적용은 체크된 전체("바뀜" {chosen.toLocaleString()}곡)에 됩니다.</p>}
       {!confirming ? <div className="fw-actions">
-        <button className="btn-acc" onClick={() => setConfirming(true)} disabled={!chosen || !!busy || !!progress}>원본에 적용 ({chosen}곡)</button>
+        <button className="btn-acc" onClick={() => setConfirming(true)} disabled={!chosen || !!busy || !!progress || batchState.running}>원본에 적용 ({chosen}곡)</button>
         <label className="small"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /> 쓰기 전에 원본 백업(되돌리기 가능)</label>
       </div> : <div className="fw-confirm" role="alertdialog" aria-label="적용 확인">
         <p><b>{chosen}곡</b>의 원본 파일에 키·에너지 태그를 씁니다. 오디오와 다른 태그는 그대로 둡니다.</p>

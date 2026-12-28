@@ -18,6 +18,9 @@ let nextId = 1;
 let analyzer: Analyzer | undefined;
 const listeners = new Set<() => void>();
 
+/** 분석기는 하나만 둔다(한 번에 한 곡씩이라 메모리를 아낀다). 폴더 전체 분석도 같은 대기열을 쓴다 */
+export const sharedAnalyzer = () => (analyzer ??= new Analyzer());
+
 const emit = () => listeners.forEach((l) => l());
 const patch = (id: number, p: Partial<AudioItem>) => {
   items = items.map((it) => (it.id === id ? { ...it, ...p } : it));
@@ -31,7 +34,7 @@ export const audioSession = {
   },
   get: () => items,
   add(files: File[], force = false) {
-    analyzer ??= new Analyzer();
+    const analyzer = sharedAnalyzer();
     const added: AudioItem[] = files.map((file) => ({ id: nextId++, file, stage: 'queued' as Stage }));
     items = [...items, ...added];
     emit();

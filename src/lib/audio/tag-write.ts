@@ -193,7 +193,7 @@ export function writeAnalysisTags(bytes: Uint8Array, name: string, tags: TagEdit
 }
 
 /** 분석 결과 → 파일에 쓸 값. 키는 "8A (Am)", 에너지는 1~10 정수 */
-export function tagsFromAnalysis(r: Pick<AnalysisResult, 'key' | 'structure'>, weights: EnergyWeights = DEFAULT_ENERGY_WEIGHTS): AnalysisTags {
+export function tagsFromAnalysis(r: { key?: Pick<NonNullable<AnalysisResult['key']>, 'camelot'>; structure?: Pick<NonNullable<AnalysisResult['structure']>, 'energy' | 'features'> }, weights: EnergyWeights = DEFAULT_ENERGY_WEIGHTS): AnalysisTags {
   const s = r.structure;
   const energy = s ? Math.max(1, Math.min(10, Math.round(s.features ? energyFrom(s.features, weights) : s.energy))) : undefined;
   return { key: keyTagValue(r.key?.camelot), energy };
