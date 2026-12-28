@@ -6,7 +6,7 @@ import { updateJournal, type Journal } from '../lib/fs/apply';
 import { DIR_OF, emptyFolder, journalsAfterEmpty, measure, type CleanupTarget, type FolderSize } from '../lib/fs/cleanup';
 import { ensurePermission, type DirHandleLike } from '../lib/fs/folder';
 
-const mb = (n: number) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : `${(n / 1048576).toFixed(1)} MB`);
+const mb = (n: number) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const LABEL: Record<CleanupTarget, { name: string; what: string; lose: string }> = {
   trash: { name: '휴지통', what: '"중복 정리"에서 옮긴 파일', lose: '휴지통으로 옮기기' },
   backup: { name: '백업', what: '태그를 쓰기 전에 복사해 둔 원본', lose: '태그 쓰기' },

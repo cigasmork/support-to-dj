@@ -11,6 +11,7 @@ import { ensurePermission, forgetFolder, pickFolder, recallFolder, rememberFolde
 import { reviewPlan, summarizePlan, type Change, type Reviewed } from '../lib/fs/plan';
 import { createBatch, etaSec } from '../lib/fs/batch-analyze';
 import { readFileTags } from '../lib/fs/rename';
+import { toCamelot } from '../lib/library/keys';
 import type { ParsedLibrary } from '../lib/library/types';
 import { loadEnergyWeights } from '../lib/store/db';
 import { CleanupPanel } from './CleanupPanel';
@@ -29,6 +30,7 @@ const beforeCache = new Map<string, { stamp: string; tags: AnalysisTags }>();
 /** 폴더 전체 분석(화면을 떠나도 계속 돈다) */
 const batch = createBatch({ analyze: (f) => sharedAnalyzer().analyze(f, () => undefined), readTags: readFileTags });
 const PREVIEW_ROWS = 500;
+const KEEP_KEY = 'crate-reader-keep-existing-tags';
 const clock = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)}시간 ${Math.round((sec % 3600) / 60)}분` : sec >= 60 ? `${Math.round(sec / 60)}분` : `${sec}초`);
 
 type Access = 'none' | 'remembered' | 'granted';
@@ -52,6 +54,9 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
   const items = useSyncExternalStore(audioSession.subscribe, audioSession.get);
   const batchState = useSyncExternalStore(batch.subscribe, batch.get);
   const [skipTagged, setSkipTagged] = useState(true);
+  /** 이미 들어 있는 키·에너지는 덮어쓰지 않기(기본 켬, 이 브라우저에 기억) */
+  const [keepExisting, setKeepExisting] = useState(() => { try { return localStorage.getItem(KEEP_KEY) !== '0'; } catch { return true; } });
+  const toggleKeep = (on: boolean) => { setKeepExisting(on); try { localStorage.setItem(KEEP_KEY, on ? '1' : '0'); } catch { /* 이번만 */ } };
   const [backup, setBackup] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<string>(); // 적용·되돌리기 중 진행 문구
@@ -165,15 +170,26 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
     return () => { live = false; };
   }, [analyzed]);
 
-  const reviewed = useMemo(() => {
+  /** 경로 → 기존 값과 분석 값이 다른 칸(덮어쓰지 않기를 켜면 기존 값을 남긴다) */
+  const { reviewed, differ } = useMemo(() => {
     const changes: Change[] = [];
+    const differ = new Map<string, { key?: string; energy?: number }>();
     for (const a of analyzed) {
       const c = beforeCache.get(a.entry.path);
       if (c?.stamp !== stamp(a.entry)) continue; // 아직 읽는 중
-      changes.push({ kind: 'tags', path: a.entry.path, before: c.tags, after: a.after });
+      const hasKey = !!c.tags.key, hasEnergy = c.tags.energy !== undefined;
+      const d: { key?: string; energy?: number } = {};
+      if (hasKey && a.after.key && toCamelot(c.tags.key) !== toCamelot(a.after.key)) d.key = a.after.key;
+      if (hasEnergy && a.after.energy !== undefined && c.tags.energy !== a.after.energy) d.energy = a.after.energy;
+      if (d.key || d.energy !== undefined) differ.set(a.entry.path, d);
+      // 덮어쓰지 않기: 기존 값이 있는 칸은 그 값을 그대로 "쓸 값"으로 둔다 → 두 칸 다 있으면 "그대로"
+      const after = keepExisting
+        ? { key: hasKey ? c.tags.key : a.after.key, energy: hasEnergy ? c.tags.energy : a.after.energy }
+        : a.after;
+      changes.push({ kind: 'tags', path: a.entry.path, before: c.tags, after });
     }
-    return reviewPlan(changes, entries.map((e) => e.path));
-  }, [analyzed, entries, before]);
+    return { reviewed: reviewPlan(changes, entries.map((e) => e.path)), differ };
+  }, [analyzed, entries, before, keepExisting]);
   const summary = summarizePlan(reviewed);
   const chosenPaths = reviewed.filter((r) => r.status === 'ready' && !excluded.has(r.change.path)).map((r) => r.change.path);
   const chosen = chosenPaths.length;
@@ -289,7 +305,7 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
           {batchState.running ? '분석 중' : batchState.done + batchState.skipped + batchState.failed.length < batchState.total ? '멈춤' : '끝'} ·
           {' '}{(batchState.done + batchState.skipped + batchState.failed.length).toLocaleString()}/{batchState.total.toLocaleString()}
           {' '}(분석 {batchState.done.toLocaleString()} · 건너뜀 {batchState.skipped.toLocaleString()} · 실패 <span className={batchState.failed.length ? 'warn' : ''}>{batchState.failed.length}</span>)
-          {etaSec(batchState) !== undefined && ` · 남은 시간 약 ${clock(etaSec(batchState)!)}`}
+          {batchState.running && (etaSec(batchState) !== undefined ? ` · 남은 시간 약 ${clock(etaSec(batchState)!)}` : ' · 남은 시간 계산 중')}
           {batchState.current && <span className="muted"> · {batchState.current}</span>}
         </p>
         {batchState.failed.length > 0 && <details className="small"><summary>실패한 곡 {batchState.failed.length}곡</summary>
@@ -316,10 +332,13 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
             <td className="fw-path">{c.path}</td>
             <td>{diff(show(c.before, 'key'), show(c.after, 'key'))}</td>
             <td>{diff(show(c.before, 'energy'), show(c.after, 'energy'))}</td>
-            <td>{STATUS[r.status]}{[...r.problems, ...r.notes].map((m) => <div key={m} className="small muted">{m}</div>)}</td>
+            <td>{STATUS[r.status]}{[...r.problems, ...r.notes].map((m) => <div key={m} className="small muted">{m}</div>)}
+              {differ.get(c.path) && <div className="small warn">{keepExisting ? '기존 값 유지' : '기존 값과 다름'} · 분석: {[differ.get(c.path)!.key, differ.get(c.path)!.energy !== undefined && `에너지 ${differ.get(c.path)!.energy}`].filter(Boolean).join(', ')}</div>}</td>
           </tr>;
         })}</tbody>
       </table>
+      <label className="small"><input type="checkbox" checked={keepExisting} onChange={(e) => toggleKeep(e.target.checked)} /> 이미 들어 있는 키·에너지는 덮어쓰지 않기(빈 칸만 채우기)</label>
+      {differ.size > 0 && <p className="small warn">기존 태그와 분석 결과가 다른 곡이 {differ.size.toLocaleString()}곡 있어요. {keepExisting ? '지금은 기존 값을 그대로 둡니다(덮어쓰려면 "덮어쓰지 않기" 체크를 끄세요).' : '지금은 분석 값으로 덮어씁니다. 곡마다 확인하고, 기존 값을 남길 곡은 체크를 빼세요.'} 키 분석은 곡에 따라 틀릴 수 있어요.</p>}
       {reviewed.length > PREVIEW_ROWS && <p className="small muted">{reviewed.length.toLocaleString()}곡 중 처음 {PREVIEW_ROWS}곡만 보여 줍니다. 적용은 체크된 전체("바뀜" {chosen.toLocaleString()}곡)에 됩니다.</p>}
       {!confirming ? <div className="fw-actions">
         <button className="btn-acc" onClick={() => setConfirming(true)} disabled={!chosen || !!busy || !!progress || batchState.running}>원본에 적용 ({chosen}곡)</button>

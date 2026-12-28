@@ -25,6 +25,8 @@ export interface BatchState {
   skipped: number;
   failed: { path: string; reason: string }[];
   current?: string;
+  /** 실제로 분석한 곡(저장된 결과·건너뜀 제외)에 걸린 시간(ms), 최근 것만 */
+  slow: number[];
   startedAt?: number;
   finishedAt?: number;
 }
@@ -41,7 +43,10 @@ export const slim = (r: AnalysisResult): SlimResult => ({
 });
 
 const stampOf = (e: FolderEntry) => `${e.size}:${e.lastModified}`;
-const IDLE: BatchState = { running: false, stopping: false, total: 0, done: 0, skipped: 0, failed: [] };
+const IDLE: BatchState = { running: false, stopping: false, total: 0, done: 0, skipped: 0, failed: [], slow: [] };
+/** 이보다 빨리 끝나면 저장된 결과를 쓴 것으로 보고 남은 시간 계산에서 뺀다 */
+const FAST_MS = 400;
+const KEEP_SLOW = 15;
 
 export function createBatch(deps: BatchDeps) {
   let state: BatchState = IDLE;
@@ -67,6 +72,7 @@ export function createBatch(deps: BatchDeps) {
       set({ ...IDLE, running: true, total: entries.length, startedAt: Date.now() });
       let done = 0, skipped = 0;
       const failed: BatchState['failed'] = [];
+      const slow: number[] = [];
       for (const e of entries) {
         if (state.stopping) break;
         set({ current: e.path });
@@ -77,14 +83,17 @@ export function createBatch(deps: BatchDeps) {
             const t = await deps.readTags(file);
             if (t.key && t.energy !== undefined) { skipped++; continue; }
           }
+          const t0 = Date.now();
           const r = await deps.analyze(file);
           if (!r) throw new Error('취소됨');
+          const took = Date.now() - t0;
+          if (took >= FAST_MS) { slow.push(took); if (slow.length > KEEP_SLOW) slow.shift(); }
           results.set(e.path, { stamp: stampOf(e), result: slim(r) });
           done++;
         } catch (err) {
           failed.push({ path: e.path, reason: err instanceof Error ? err.message : String(err) });
         } finally {
-          set({ done, skipped, failed: [...failed] });
+          set({ done, skipped, failed: [...failed], slow: [...slow] });
         }
       }
       set({ running: false, stopping: false, current: undefined, finishedAt: Date.now() });
@@ -94,9 +103,14 @@ export function createBatch(deps: BatchDeps) {
 
 export type Batch = ReturnType<typeof createBatch>;
 
-/** 남은 시간(초). 처음 몇 곡은 저장된 결과로 빨리 끝날 수 있어 대충의 값이다 */
-export function etaSec(s: BatchState, now = Date.now()): number | undefined {
+/**
+ * 남은 시간(초). 실제로 분석한 곡이 3곡 이상 모이기 전에는 모른다고 한다(처음 몇 곡이 저장된 결과로 빨리 끝나면 크게 틀린다).
+ * 최근 분석 시간의 중간값 × 남은 곡 수. 남은 곡 중 저장된 결과가 있으면 실제로는 더 빨리 끝난다.
+ */
+export function etaSec(s: BatchState): number | undefined {
   const n = s.done + s.skipped + s.failed.length;
-  if (!s.running || s.startedAt === undefined || n < 2) return undefined;
-  return Math.round(((now - s.startedAt) / n) * (s.total - n) / 1000);
+  if (!s.running || s.slow.length < 3) return undefined;
+  const sorted = [...s.slow].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  return Math.round((median * (s.total - n)) / 1000);
 }

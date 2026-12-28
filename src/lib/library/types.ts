@@ -106,6 +106,11 @@ export interface ParsedLibrary {
   warnings: string[];
 }
 
+/** 짧은 파일(샘플·루프)을 건너뛸지. 이 브라우저에 기억한다 */
+const SHORT_KEY = 'crate-reader-include-short';
+export const includeShortSaved = (): boolean => { try { return localStorage.getItem(SHORT_KEY) === '1'; } catch { return false; } };
+export const saveIncludeShort = (on: boolean) => { try { on ? localStorage.setItem(SHORT_KEY, '1') : localStorage.removeItem(SHORT_KEY); } catch { /* 저장 못 해도 이번엔 적용 */ } };
+
 export interface ParseOptions {
   /** 이보다 짧은 트랙은 건너뜀(초). 기본 30. 0이면 끔. */
   minDurationSec?: number;

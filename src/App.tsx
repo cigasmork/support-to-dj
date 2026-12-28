@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { DropZone } from './components/DropZone';
 import { lazyView, preloadWhenIdle } from './lib/lazy-view';
 import { parseInWorker } from './lib/library/client';
-import type { ParsedLibrary } from './lib/library/types';
+import { includeShortSaved, saveIncludeShort, type ParsedLibrary } from './lib/library/types';
 import { clearLibrary, loadFixed, loadLibrary, saveFixed, saveLibrary } from './lib/store/db';
 
 type LibState =
@@ -82,11 +82,15 @@ export default function App() {
     return () => window.removeEventListener('hashchange', on);
   }, []);
 
-  const run = useCallback(async (inputs: { name: string; buffer: ArrayBuffer }[], persist = true) => {
+  // 마지막으로 넣은 파일을 다시 읽는 방법(짧은 파일 포함 설정을 바꿨을 때). 새로 고친 뒤에는 없다
+  const source = useRef<{ read: () => Promise<{ name: string; buffer: ArrayBuffer }[]>; persist: boolean } | undefined>(undefined);
+  const [includeShort, setIncludeShort] = useState(includeShortSaved);
+
+  const run = useCallback(async (inputs: { name: string; buffer: ArrayBuffer }[], persist = true, short = includeShortSaved()) => {
     const names = inputs.map((f) => f.name);
     setState({ status: 'parsing', names });
     try {
-      const { library, ms } = await parseInWorker(inputs);
+      const { library, ms } = await parseInWorker(inputs, { minDurationSec: short ? 0 : undefined });
       setFixed(new Set());
       const stored = persist && (await saveLibrary({ library, names, ms }));
       if (stored) setSaved({ names, count: library.tracks.length });
@@ -109,15 +113,27 @@ export default function App() {
   const onFiles = useCallback(
     async (files: File[]) => {
       if (!files.length) return;
-      run(await Promise.all(files.map(async (f) => ({ name: f.name, buffer: await f.arrayBuffer() }))));
+      const read = () => Promise.all(files.map(async (f) => ({ name: f.name, buffer: await f.arrayBuffer() })));
+      source.current = { read, persist: true };
+      run(await read());
     },
     [run],
   );
 
   const onSample = useCallback(async () => {
     const { sampleRekordboxXml } = await import('./lib/library/sample');
-    const bytes = new TextEncoder().encode(sampleRekordboxXml());
-    run([{ name: '예시 라이브러리 (Rekordbox)', buffer: bytes.buffer as ArrayBuffer }], false);
+    const read = async () => [{ name: '예시 라이브러리 (Rekordbox)', buffer: new TextEncoder().encode(sampleRekordboxXml()).buffer as ArrayBuffer }];
+    source.current = { read, persist: false };
+    run(await read(), false);
+  }, [run]);
+
+  /** 짧은 파일 포함 설정을 바꾸고, 넣었던 파일이 있으면 다시 읽는다. 없으면(새로 고친 뒤) false */
+  const toggleShort = useCallback(async (on: boolean) => {
+    saveIncludeShort(on);
+    setIncludeShort(on);
+    if (!source.current) return false;
+    run(await source.current.read(), source.current.persist, on);
+    return true;
   }, [run]);
 
   // 주소가 #sample 이면 바로 예시 라이브러리를 띄운다(데모·확인용).
@@ -249,6 +265,8 @@ export default function App() {
           onReset={() => setState({ status: 'idle' })}
           onForget={forget}
           onUpdate={updateLibrary}
+          includeShort={includeShort}
+          onToggleShort={toggleShort}
         />
       ) : (
         <main className="intro">

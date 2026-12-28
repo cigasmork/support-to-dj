@@ -53,6 +53,8 @@ export function LibraryView({
   onReset,
   onForget,
   onUpdate,
+  includeShort,
+  onToggleShort,
 }: {
   library: ParsedLibrary;
   fileNames: string[];
@@ -65,7 +67,12 @@ export function LibraryView({
   onForget: () => void;
   /** 라이브러리를 보강한 결과(Serato 큐 채우기) */
   onUpdate?: (lib: ParsedLibrary) => void;
+  /** 짧은 파일(30초 미만)도 넣는 설정인지 */
+  includeShort?: boolean;
+  /** 설정을 바꾸고 다시 읽는다. 다시 읽을 파일이 없으면 false */
+  onToggleShort?: (on: boolean) => Promise<boolean>;
 }) {
+  const [shortNote, setShortNote] = useState<string>();
   const summary = useMemo(() => computeSummary(library), [library]);
   const [query, setQuery] = useState('');
   const [playlistId, setPlaylistId] = useState<string | null>(null);
@@ -159,9 +166,30 @@ export function LibraryView({
               {library.skipped.notLocal ? `로컬 파일 없음 ${library.skipped.notLocal}` : ''}
             </p>
           )}
+          {library.skipped.tooShort > 0 && onToggleShort && (
+            <p>
+              30초보다 짧은 파일(샘플·루프 등)은 기본으로 빼고 읽어요. 그래서 루프·샘플만 모은 플레이리스트는 비어 보일 수 있어요.{' '}
+              <button className="ghost sm" onClick={async () => setShortNote((await onToggleShort(true)) ? undefined : '설정을 바꿨어요. 라이브러리 파일을 다시 넣으면 짧은 파일도 함께 읽어요.')}>
+                짧은 파일도 넣어서 다시 읽기
+              </button>
+            </p>
+          )}
           {library.warnings.map((w) => (
             <p key={w}>{w}</p>
           ))}
+        </section>
+      )}
+      {(includeShort || shortNote) && onToggleShort && (
+        <section className="notes">
+          {shortNote && <p>{shortNote}</p>}
+          {includeShort && !shortNote && (
+            <p>
+              30초보다 짧은 파일(샘플·루프)도 함께 읽고 있어요. 곡 통계와 셋 만들기 후보에도 들어가요.{' '}
+              <button className="ghost sm" onClick={async () => setShortNote((await onToggleShort(false)) ? undefined : '설정을 바꿨어요. 라이브러리 파일을 다시 넣으면 짧은 파일을 빼고 읽어요.')}>
+                짧은 파일 빼고 다시 읽기
+              </button>
+            </p>
+          )}
         </section>
       )}
 

@@ -35,7 +35,16 @@ describe('폴더 전체 분석 대기열', () => {
     expect(b.get()).toMatchObject({ running: false, done: 2 });
   });
 
-  it('남은 시간', () => {
-    expect(etaSec({ running: true, stopping: false, total: 10, done: 2, skipped: 0, failed: [], startedAt: 0 }, 20_000)).toBe(80);
+  it('남은 시간: 실제로 분석한 곡이 3곡 모이기 전에는 모른다, 그 뒤엔 중간값으로', () => {
+    const base = { running: true, stopping: false, total: 100, done: 10, skipped: 0, failed: [], startedAt: 0 };
+    expect(etaSec({ ...base, slow: [] })).toBeUndefined(); // 저장된 결과로 10곡이 금방 끝나도 3초 같은 값을 내지 않는다
+    expect(etaSec({ ...base, slow: [2000, 3000] })).toBeUndefined();
+    expect(etaSec({ ...base, slow: [2000, 3000, 60000] })).toBe(270); // 중간값 3초 × 90곡
+  });
+
+  it('저장된 결과처럼 빨리 끝난 곡은 시간 표본에서 뺀다', async () => {
+    const b = createBatch({ analyze: async () => result('1A'), readTags: async () => ({}) });
+    await b.run([entry('1'), entry('2')], { skipTagged: false });
+    expect(b.get().slow).toEqual([]);
   });
 });

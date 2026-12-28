@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseText } from './helpers';
+import { enc, parseText } from './helpers';
+import { parseLibraryFiles } from '../index';
 
 const NML = `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
 <NML VERSION="19"><HEAD COMPANY="www.native-instruments.com" PROGRAM="Traktor"></HEAD>
@@ -85,5 +86,19 @@ describe('Traktor NML', () => {
 
   it('플레이리스트(스마트리스트 제외)', () => {
     expect(lib.playlists).toEqual([{ id: 'pl0', name: 'Warmup', path: ['Sets'], trackIds: [win.id, copper.id] }]);
+  });
+});
+
+describe('짧은 파일 포함', () => {
+  it('minDurationSec 0이면 짧은 루프도 읽고 플레이리스트에 남는다', () => {
+    const loops = NML.replace('<ENTRY><PRIMARYKEY TYPE="TRACK" KEY="D:/:Music/:w.wav"></PRIMARYKEY></ENTRY>', '<ENTRY><PRIMARYKEY TYPE="TRACK" KEY="D:/:Samples/:l.wav"></PRIMARYKEY></ENTRY>');
+    const off = parseLibraryFiles([{ name: 'c.nml', bytes: enc(loops) }]);
+    const on = parseLibraryFiles([{ name: 'c.nml', bytes: enc(loops) }], { minDurationSec: 0 });
+    const warmup = (l: typeof on) => l.playlists.find((p) => p.name === 'Warmup')!.trackIds.map((id) => l.tracks.find((t) => t.id === id)!.title);
+    expect(off.skipped.tooShort).toBe(1);
+    expect(warmup(off)).toEqual(['Copper Tone']);
+    expect(on.skipped.tooShort).toBe(0);
+    expect(on.tracks).toHaveLength(3);
+    expect(warmup(on)).toEqual(['Loop sample', 'Copper Tone']);
   });
 });

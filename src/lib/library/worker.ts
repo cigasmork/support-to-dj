@@ -1,7 +1,9 @@
 import { LibraryError, parseLibraryFiles, type ParsedLibrary } from './index';
+import type { ParseOptions } from './types';
 
 export interface WorkerRequest {
   files: { name: string; buffer: ArrayBuffer }[];
+  options?: ParseOptions;
 }
 
 export type WorkerResponse =
@@ -17,7 +19,7 @@ const scope = self as unknown as {
 scope.onmessage = (e) => {
   const t0 = performance.now();
   try {
-    const library = parseLibraryFiles(e.data.files.map((f) => ({ name: f.name, bytes: new Uint8Array(f.buffer) })));
+    const library = parseLibraryFiles(e.data.files.map((f) => ({ name: f.name, bytes: new Uint8Array(f.buffer) })), e.data.options);
     scope.postMessage({ ok: true, library, ms: Math.round(performance.now() - t0) });
   } catch (err) {
     scope.postMessage(
