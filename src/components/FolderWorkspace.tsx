@@ -1,0 +1,273 @@
+/**
+ * 음원 폴더를 쓰기 권한으로 열고, 바꿀 내용을 미리 보여 준 뒤 확인을 받아 원본에 쓰는 화면(Chrome·Edge).
+ * 쓰기 전에 원본을 백업 폴더에 복사하고, 되돌리기 기록을 남긴다.
+ */
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { audioSession } from '../lib/audio/session';
+import { DEFAULT_ENERGY_WEIGHTS, type EnergyWeights } from '../lib/audio/structure';
+import { tagsFromAnalysis, type AnalysisTags } from '../lib/audio/tag-write';
+import { applyTagChanges, BACKUP_DIR, listJournals, saveJournal, undoJournal, updateJournal, type Journal } from '../lib/fs/apply';
+import { ensurePermission, forgetFolder, pickFolder, recallFolder, rememberFolder, scanFolder, type DirHandleLike, type FolderEntry, type ScanProgress } from '../lib/fs/folder';
+import { reviewPlan, summarizePlan, type Change, type Reviewed } from '../lib/fs/plan';
+import { readAnalysisTags } from '../lib/fs/read-tags';
+import { loadEnergyWeights } from '../lib/store/db';
+
+/* 화면을 떠났다 돌아와도 남도록 컴포넌트 밖에 둔다(새로 고침하면 폴더만 기억하고 목록은 다시 훑는다). */
+let kept: { dir?: DirHandleLike; entries: FolderEntry[] } = { entries: [] };
+/** 분석에 넘긴 File → 폴더 안 경로. 분석 결과를 다시 폴더 파일에 잇는 데 쓴다. */
+const pathOfFile = new WeakMap<File, string>();
+/** 경로 → 지금 파일에 들어 있는 키·에너지(파일 크기·수정 시각이 같을 때만 다시 쓴다) */
+const beforeCache = new Map<string, { stamp: string; tags: AnalysisTags }>();
+
+type Access = 'none' | 'remembered' | 'granted';
+const stamp = (e: FolderEntry) => `${e.size}:${e.lastModified}`;
+const show = (t: AnalysisTags, k: keyof AnalysisTags) => (t[k] === undefined || t[k] === '' ? '—' : String(t[k]));
+const STATUS: Record<Reviewed['status'], string> = { ready: '바뀜', unchanged: '그대로', blocked: '막힘' };
+
+export function FolderWorkspace() {
+  const [dir, setDir] = useState(kept.dir);
+  const [access, setAccess] = useState<Access>(kept.dir ? 'granted' : 'none');
+  const [entries, setEntries] = useState(kept.entries);
+  const [progress, setProgress] = useState<ScanProgress>();
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [weights, setWeights] = useState<EnergyWeights>(DEFAULT_ENERGY_WEIGHTS);
+  const [before, setBefore] = useState(0); // beforeCache가 채워질 때마다 다시 그리기
+  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const items = useSyncExternalStore(audioSession.subscribe, audioSession.get);
+  const [backup, setBackup] = useState(true);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState<string>(); // 적용·되돌리기 중 진행 문구
+  const [report, setReport] = useState<{ ok: string; problems: string[] }>();
+  const [journals, setJournals] = useState<Journal[]>([]);
+  const refreshJournals = () => listJournals().then(setJournals);
+  useEffect(() => { refreshJournals(); }, []);
+
+  useEffect(() => { kept = { dir, entries }; }, [dir, entries]);
+  useEffect(() => { loadEnergyWeights<EnergyWeights>().then((w) => w && setWeights(w)); }, []);
+  // 지난번에 연 폴더를 기억해 둔다. 권한은 페이지를 열 때마다 브라우저가 다시 묻는다.
+  useEffect(() => {
+    if (kept.dir) return;
+    recallFolder().then(async (d) => {
+      if (!d) return;
+      setDir(d);
+      const granted = await ensurePermission(d, 'readwrite', false);
+      setAccess(granted ? 'granted' : 'remembered');
+      if (granted) await scan(d); // 이미 허용된 상태(같은 세션 안 새로 고침 등)면 바로 다시 훑는다
+    }).catch(() => setAccess('none'));
+  }, []);
+
+  const scan = async (d: DirHandleLike) => {
+    setError(''); setProgress({ files: 0, folders: 0 }); setPicked(new Set()); setExcluded(new Set());
+    try {
+      setEntries(await scanFolder(d, setProgress));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '폴더를 읽지 못했습니다.');
+    } finally {
+      setProgress(undefined);
+    }
+  };
+  const open = async () => {
+    setError('');
+    try {
+      const d = await pickFolder();
+      if (!d) return;
+      if (!(await ensurePermission(d, 'readwrite'))) { setError('쓰기 권한을 받지 못했습니다. 미리보기만 하려면 아래 "폴더 선택"을 쓰세요.'); return; }
+      setDir(d); setAccess('granted'); await rememberFolder(d); await scan(d);
+    } catch (e) { setError(e instanceof Error ? e.message : '폴더를 열지 못했습니다.'); }
+  };
+  const reopen = async () => {
+    if (!dir) return;
+    if (!(await ensurePermission(dir, 'readwrite'))) { setError('권한을 받지 못했습니다. 폴더를 다시 골라 주세요.'); return; }
+    setAccess('granted'); await scan(dir);
+  };
+  const forget = async () => {
+    await forgetFolder();
+    setDir(undefined); setAccess('none'); setEntries([]); setPicked(new Set());
+  };
+
+  const visible = useMemo(() => {
+    const q = query.toLocaleLowerCase();
+    return q ? entries.filter((e) => e.path.toLocaleLowerCase().includes(q)) : entries;
+  }, [entries, query]);
+  const analyze = async () => {
+    const chosen = entries.filter((e) => picked.has(e.path));
+    const files = await Promise.all(chosen.map(async (e) => { const f = await e.handle.getFile(); pathOfFile.set(f, e.path); return f; }));
+    audioSession.add(files);
+  };
+
+  // 분석이 끝난 곡 → 폴더 안 경로와 쓸 값
+  const analyzed = useMemo(() => {
+    const byPath = new Map(entries.map((e) => [e.path, e]));
+    const out: { entry: FolderEntry; after: AnalysisTags }[] = [];
+    for (const it of items) {
+      const path = pathOfFile.get(it.file);
+      const entry = path ? byPath.get(path) : undefined;
+      if (!entry || !it.result) continue;
+      out.push({ entry, after: tagsFromAnalysis(it.result, weights) });
+    }
+    return out;
+  }, [items, entries, weights]);
+
+  // "바꾸기 전" 값은 파일을 읽어서 채운다(분석한 곡만, 한 번씩)
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      for (const a of analyzed) {
+        const c = beforeCache.get(a.entry.path);
+        if (c?.stamp === stamp(a.entry)) continue;
+        // 분석에 넘긴 File은 그 시점의 사본이라, 원본을 고친 뒤에는 폴더에서 다시 읽는다
+        let tags: AnalysisTags = {};
+        try { tags = readAnalysisTags(new Uint8Array(await (await a.entry.handle.getFile()).arrayBuffer()), a.entry.name); } catch { /* 읽을 수 없으면 빈 값 */ }
+        beforeCache.set(a.entry.path, { stamp: stamp(a.entry), tags });
+        if (live) setBefore((n) => n + 1);
+      }
+    })();
+    return () => { live = false; };
+  }, [analyzed]);
+
+  const reviewed = useMemo(() => {
+    const changes: Change[] = [];
+    for (const a of analyzed) {
+      const c = beforeCache.get(a.entry.path);
+      if (c?.stamp !== stamp(a.entry)) continue; // 아직 읽는 중
+      changes.push({ kind: 'tags', path: a.entry.path, before: c.tags, after: a.after });
+    }
+    return reviewPlan(changes, entries.map((e) => e.path));
+  }, [analyzed, entries, before]);
+  const summary = summarizePlan(reviewed);
+  const chosenPaths = reviewed.filter((r) => r.status === 'ready' && !excluded.has(r.change.path)).map((r) => r.change.path);
+  const chosen = chosenPaths.length;
+  const folderJournals = journals.filter((j) => j.rootName === dir?.name).slice(0, 5);
+
+  const apply = async () => {
+    if (!dir) return;
+    setConfirming(false); setReport(undefined);
+    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못해 적용하지 않았습니다.'); return; }
+    const byPath = new Map(analyzed.map((a) => [a.entry.path, a]));
+    const work = chosenPaths.map((p) => byPath.get(p)!).filter(Boolean);
+    setBusy(`쓰는 중… 0/${work.length}`);
+    try {
+      const res = await applyTagChanges(dir, work, { backup, onProgress: (d, t) => setBusy(`쓰는 중… ${d}/${t}`) });
+      if (res.journal) await saveJournal(res.journal);
+      setReport({
+        ok: `${res.done.length}곡에 썼습니다.${res.journal ? ` 원본은 ${BACKUP_DIR}/${res.journal.id} 폴더에 백업했습니다.` : ' 백업 없이 썼습니다.'}`,
+        problems: res.failed.map((f) => `${f.path}: ${f.reason}`),
+      });
+      await refreshJournals();
+      await scan(dir);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '적용하지 못했습니다.');
+    } finally { setBusy(undefined); }
+  };
+  const undo = async (j: Journal) => {
+    setReport(undefined);
+    if (!(await ensurePermission(j.root, 'readwrite'))) { setError('권한을 받지 못해 되돌리지 않았습니다.'); return; }
+    setBusy('되돌리는 중…');
+    try {
+      const res = await undoJournal(j);
+      await updateJournal(j, j.items.filter((it) => res.skipped.some((s) => s.path === it.path)));
+      setReport({ ok: `${res.restored.length}곡을 적용 전으로 되돌렸습니다.`, problems: res.skipped.map((s) => `${s.path}: ${s.reason}`) });
+      await refreshJournals();
+      if (dir) await scan(dir);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '되돌리지 못했습니다.');
+    } finally { setBusy(undefined); }
+  };
+  const waiting = analyzed.length - reviewed.length;
+
+  return <section className="au-card fw">
+    <div className="fw-head">
+      <div>
+        <h2>폴더에 직접 고치기 <span className="muted small">Chrome·Edge</span></h2>
+        <p className="small muted">폴더를 쓰기 권한으로 엽니다. 파일은 이 컴퓨터 밖으로 나가지 않고, 바꿀 내용을 아래 미리보기에서 확인하기 전에는 아무것도 쓰지 않습니다.</p>
+      </div>
+      <div className="fw-actions">
+        {access === 'remembered' && dir && <button className="btn-acc" onClick={reopen}>“{dir.name}” 다시 열기</button>}
+        <button className={access === 'remembered' ? 'ghost' : 'btn-acc'} onClick={open} disabled={!!progress}>{dir ? '다른 폴더 열기' : '폴더 열기'}</button>
+        {access === 'granted' && dir && <button className="ghost sm" onClick={() => scan(dir)} disabled={!!progress}>다시 훑기</button>}
+        {dir && <button className="ghost sm" onClick={forget}>폴더 잊기</button>}
+      </div>
+    </div>
+    {access === 'granted' && dir && <p className="small" role="status">
+      <b>{dir.name}</b> · 쓰기 허용됨
+      {progress ? ` · 훑는 중… 폴더 ${progress.folders.toLocaleString()}개, 음원 ${progress.files.toLocaleString()}개` : ` · 음원 ${entries.length.toLocaleString()}개`}
+    </p>}
+    {access === 'remembered' && <p className="small muted">지난번에 연 폴더를 기억하고 있어요. 브라우저가 권한을 다시 물어봅니다.</p>}
+    {error && <p className="small warn" role="alert">{error}</p>}
+
+    {entries.length > 0 && !progress && <>
+      <div className="fw-actions">
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="파일명 또는 폴더명" aria-label="경로 검색" />
+        <button className="ghost sm" onClick={() => setPicked((p) => new Set([...p, ...visible.map((e) => e.path)]))}>검색 결과 전체 선택</button>
+        <button className="ghost sm" onClick={() => setPicked((p) => { const n = new Set(p); visible.forEach((e) => n.delete(e.path)); return n; })}>선택 해제</button>
+        <button className="btn-acc" onClick={analyze} disabled={!picked.size}>선택한 곡 분석 ({picked.size.toLocaleString()})</button>
+      </div>
+      <div className="fw-list">
+        {visible.slice(0, 500).map((e) => <label key={e.path}>
+          <input type="checkbox" checked={picked.has(e.path)} onChange={(ev) => { const on = ev.target.checked; setPicked((p) => { const n = new Set(p); on ? n.add(e.path) : n.delete(e.path); return n; }); }} />
+          <span>{e.path}</span><span className="muted small">{(e.size / 1048576).toFixed(1)} MB</span>
+        </label>)}
+      </div>
+      {visible.length > 500 && <p className="small muted">검색 결과 {visible.length.toLocaleString()}곡 중 처음 500곡만 보여 줍니다. 전체 선택은 모든 검색 결과에 적용됩니다.</p>}
+    </>}
+
+    {(reviewed.length > 0 || waiting > 0) && <div className="fw-preview">
+      <h3>바뀔 내용 미리보기</h3>
+      <p className="small">
+        바뀜 <b>{summary.ready}</b> · 그대로 {summary.unchanged} · 막힘 <span className={summary.blocked ? 'warn' : ''}>{summary.blocked}</span>
+        {waiting > 0 && ` · 지금 태그 읽는 중 ${waiting}곡`}
+      </p>
+      <table className="fw-table">
+        <thead><tr><th></th><th>파일</th><th>키</th><th>에너지</th><th>상태</th></tr></thead>
+        <tbody>{reviewed.map((r) => {
+          const c = r.change;
+          if (c.kind !== 'tags') return null;
+          const on = r.status === 'ready' && !excluded.has(c.path);
+          return <tr key={c.path} className={`fw-${r.status}`}>
+            <td><input type="checkbox" checked={on} disabled={r.status !== 'ready'} aria-label={`${c.path} 적용`}
+              onChange={(ev) => { const v = ev.target.checked; setExcluded((x) => { const n = new Set(x); v ? n.delete(c.path) : n.add(c.path); return n; }); }} /></td>
+            <td className="fw-path">{c.path}</td>
+            <td>{diff(show(c.before, 'key'), show(c.after, 'key'))}</td>
+            <td>{diff(show(c.before, 'energy'), show(c.after, 'energy'))}</td>
+            <td>{STATUS[r.status]}{[...r.problems, ...r.notes].map((m) => <div key={m} className="small muted">{m}</div>)}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+      {!confirming ? <div className="fw-actions">
+        <button className="btn-acc" onClick={() => setConfirming(true)} disabled={!chosen || !!busy || !!progress}>원본에 적용 ({chosen}곡)</button>
+        <label className="small"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /> 쓰기 전에 원본 백업(되돌리기 가능)</label>
+      </div> : <div className="fw-confirm" role="alertdialog" aria-label="적용 확인">
+        <p><b>{chosen}곡</b>의 원본 파일에 키·에너지 태그를 씁니다. 오디오와 다른 태그는 그대로 둡니다.</p>
+        <p className="small">{backup
+          ? <>원본은 먼저 <b>{dir?.name}/{BACKUP_DIR}</b> 폴더에 복사해 둡니다(곡 크기만큼 공간이 더 듭니다). 아래 기록에서 되돌릴 수 있어요.</>
+          : <span className="warn">백업 없이 씁니다. 되돌릴 수 없어요.</span>}</p>
+        <p className="small muted">DJ 앱에 이미 등록된 곡은 앱에서 태그를 다시 읽어야 바뀐 값이 보입니다.</p>
+        <div className="fw-actions">
+          <button className="btn-acc" onClick={apply}>적용하기</button>
+          <button className="ghost" onClick={() => setConfirming(false)}>취소</button>
+        </div>
+      </div>}
+    </div>}
+
+    {busy && <p className="small" role="status">{busy}</p>}
+    {report && <div className="fw-report" role="status">
+      <p className="small ok">{report.ok}</p>
+      {report.problems.length > 0 && <ul className="small warn">{report.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+    </div>}
+
+    {folderJournals.length > 0 && <div className="fw-journal">
+      <h3>적용 기록</h3>
+      {folderJournals.map((j) => <div key={j.id} className="fw-actions">
+        <span className="small">{new Date(j.at).toLocaleString()} · {j.items.length}곡 · 백업 {BACKUP_DIR}/{j.id}</span>
+        <button className="ghost sm" onClick={() => undo(j)} disabled={!!busy}>되돌리기</button>
+      </div>)}
+      <p className="small muted">되돌린 곡의 백업은 지웁니다. 적용한 뒤 다른 프로그램이 고친 파일은 되돌리지 않고 알려 드려요. 백업 폴더는 확인이 끝나면 직접 지우셔도 됩니다.</p>
+    </div>}
+  </section>;
+}
+
+function diff(a: string, b: string) {
+  return a === b || b === '—' ? <span className="muted">{a}</span> : <span><s className="muted">{a}</s> → <b>{b}</b></span>;
+}

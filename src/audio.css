@@ -651,3 +651,25 @@
   height: 36px;
   max-width: 100%;
 }
+
+/* 폴더에 직접 고치기 */
+.fw h2 { margin: 0; font-size: 17px; }
+.fw h3 { margin: 4px 0 0; font-size: 15px; }
+.fw-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.fw-head p { margin: 4px 0 0; }
+.fw-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fw-list { max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; }
+.fw-list label { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; overflow-wrap: anywhere; }
+.fw-list label span:nth-child(2) { flex: 1; }
+.fw-preview { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.fw-preview p { margin: 0; }
+.fw-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fw-table th, .fw-table td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.fw-table th { font-weight: 600; color: var(--mute); }
+.fw-path { overflow-wrap: anywhere; }
+.fw-blocked td:last-child { color: var(--warn); }
+.fw-unchanged { opacity: 0.65; }
+.fw-confirm { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.fw-confirm p, .fw-report p { margin: 0; }
+.fw-report ul { margin: 4px 0 0; padding-left: 18px; }
+.fw-journal { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }

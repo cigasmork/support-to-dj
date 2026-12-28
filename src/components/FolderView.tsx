@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { audioSession } from '../lib/audio/session';
+import { canWriteFolders } from '../lib/fs/folder';
+import { FolderWorkspace } from './FolderWorkspace';
 
 const AUDIO = /\.(wav|wave|aif|aiff|aifc|flac|mp3|m4a|aac|ogg|opus|webm)$/i;
 const pathOf = (file: File) => file.webkitRelativePath || file.name;
@@ -35,9 +37,11 @@ export function FolderView() {
     <section className="kw-head">
       <span className="eyebrow">Local folders</span>
       <h1>음원 폴더 살펴보기</h1>
-      <p className="muted">Chrome에서 폴더를 선택하면 하위 폴더의 음원 목록을 보여줍니다. 파일은 브라우저 안에서만 읽으며 원본을 변경하지 않습니다.</p>
+      <p className="muted">폴더를 선택하면 하위 폴더의 음원 목록을 보여줍니다. 파일은 브라우저 안에서만 읽고, 원본은 "폴더에 직접 고치기"에서 확인을 거친 뒤에만 바꿉니다.</p>
     </section>
+    {canWriteFolders() && <FolderWorkspace />}
     <div className="au-card">
+      {canWriteFolders() && <p className="small muted">쓰기 권한 없이 목록만 보려면 아래 버튼을 쓰세요(Safari·Firefox도 됩니다).</p>}
       <button className="btn-acc" onClick={() => input.current?.click()}>폴더 선택</button>
       <input ref={input} type="file" multiple hidden onChange={e => { choose(e.target.files); e.target.value = ''; }} />
       {scanned && <p role="status">전체 파일 {total.toLocaleString()}개 중 지원 음원 {files.length.toLocaleString()}개 · 선택 {selected.size.toLocaleString()}곡</p>}
