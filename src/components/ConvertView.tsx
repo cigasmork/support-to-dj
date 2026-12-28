@@ -240,10 +240,13 @@ export function ConvertView({ library }: { library?: ParsedLibrary }) {
           type="file"
           multiple
           hidden
-          accept=".wav,.wave,.flac,audio/wav,audio/flac"
-          onChange={(e) => {
-            addFiles([...(e.target.files ?? [])]);
+          accept=".wav,.wave,.flac,audio/wav,audio/flac,image/jpeg,image/png"
+          onChange={async (e) => {
+            const files = [...(e.target.files ?? [])];
             e.target.value = '';
+            const img = files.find(f => /^image\/(jpeg|png)$/.test(f.type));
+            if (img) { const p = await readPicture(img); if (p) setBulkPic(p); }
+            addFiles(files.filter(f => !/^image\/(jpeg|png)$/.test(f.type)));
           }}
         />
       </div>

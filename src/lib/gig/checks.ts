@@ -63,7 +63,7 @@ export const CHECKS: Record<CheckId, CheckMeta> = {
   lowBitrate: {
     id: 'lowBitrate',
     label: '낮은 비트레이트',
-    why: '클럽 시스템에서는 고음이 뭉개지고 잡음이 들립니다. 256kbps 미만은 바꾸는 게 좋습니다.',
+    why: '라이브러리에 기록된 손실 압축 비트레이트가 320kbps 미만인 곡입니다. 256 미만은 더 주의해서 표시합니다. 코덱과 원본에 따라 음질이 달라지므로 수치만으로 판단할 수 없습니다.',
     severity: 'critical',
     scored: true,
   },
