@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioView } from './components/AudioView';
+import { FolderView } from './components/FolderView';
 import { ConvertView } from './components/ConvertView';
 import { CratesView } from './components/CratesView';
 import { DropZone } from './components/DropZone';
@@ -28,9 +29,10 @@ type LibState =
       savedAt?: string;
     };
 
-type Route = 'library' | 'keys' | 'gig' | 'set' | 'crates' | 'match' | 'tidy' | 'audio' | 'convert';
+type Route = 'library' | 'keys' | 'gig' | 'set' | 'crates' | 'match' | 'tidy' | 'audio' | 'convert' | 'folder';
 
 function routeFromHash(): Route {
+  if (location.hash.startsWith('#/folder')) return 'folder';
   if (location.hash.startsWith('#/convert')) return 'convert';
   if (location.hash.startsWith('#/keys')) return 'keys';
   if (location.hash.startsWith('#/gig')) return 'gig';
@@ -202,6 +204,9 @@ export default function App() {
           <a href="#/audio" className={route === 'audio' ? 'on' : ''}>
             오디오 분석
           </a>
+          <a href="#/folder" className={route === 'folder' ? 'on' : ''}>
+            폴더 살펴보기
+          </a>
           <a href="#/convert" className={route === 'convert' ? 'on' : ''}>
             WAV → FLAC
           </a>
@@ -209,7 +214,9 @@ export default function App() {
         <span className="top-note" title="파일은 이 브라우저 안에서만 처리합니다. 서버로 보내지 않아요.">업로드 없음 · 브라우저에서만 처리</span>
       </header>
 
-      {route === 'audio' ? (
+      {route === 'folder' ? (
+        <FolderView />
+      ) : route === 'audio' ? (
         <AudioView library={library} />
       ) : route === 'convert' ? (
         <ConvertView library={library} />
