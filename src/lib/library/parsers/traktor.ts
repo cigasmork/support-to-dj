@@ -86,7 +86,8 @@ export function parseTraktor(root: XmlNode, opts: ResolvedOptions): ParsedLibrar
       if (startMs === undefined) continue;
       const startSec = startMs / 1000;
       if (c.attrs.TYPE === '4') {
-        if (bpm) beatgrid.push({ startSec, bpm });
+        const gridBpm = positive(toNum(child(c, 'GRID')?.attrs.BPM)) ?? bpm;
+        if (gridBpm) beatgrid.push({ startSec, bpm: gridBpm });
         continue;
       }
       const hot = toInt(c.attrs.HOTCUE);

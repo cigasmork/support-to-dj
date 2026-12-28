@@ -32,6 +32,16 @@ describe('Traktor NML', () => {
   const lib = parseText('collection.nml', NML);
   const [copper, win] = lib.tracks;
 
+  it('reads individual grid BPM values and falls back to track BPM', () => {
+    const input = NML.replace('<CUE_V2 NAME="AutoGrid" DISPL_ORDER="0" TYPE="4" START="51.2" LEN="0" REPEATS="-1" HOTCUE="0"></CUE_V2>',
+      '<CUE_V2 NAME="AutoGrid" TYPE="4" START="51.2"><GRID BPM="131.38"></GRID></CUE_V2><CUE_V2 TYPE="4" START="520"><GRID BPM="132.05"></GRID></CUE_V2><CUE_V2 TYPE="4" START="1000"><GRID BPM="0"></GRID></CUE_V2>');
+    expect(parseText('collection.nml', input).tracks[0].beatgrid).toEqual([
+      { startSec: 0.0512, bpm: 131.38 },
+      { startSec: 0.52, bpm: 132.05 },
+      { startSec: 1, bpm: 128 },
+    ]);
+  });
+
   it('기본 필드', () => {
     expect(lib.platform).toBe('traktor');
     expect(lib.tracks).toHaveLength(2);

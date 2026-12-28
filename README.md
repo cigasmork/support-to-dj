@@ -21,6 +21,8 @@ DJ 라이브러리를 점검하고 셋을 준비하는 브라우저 도구예요
 
 내보내기 형식: **m3u8, Rekordbox XML(큐 포함), Traktor NML, Serato 크레이트**.
 
+Rekordbox에서 만든 핫 큐 3개를 한 곡에서 Traktor로 변환해 번호·이름·위치와 실제 이동을 확인했어요. 가변 그리드의 마커별 BPM은 달라질 수 있으므로 Traktor에서 박자를 확인해 주세요. [테스트 결과와 범위](docs/plan/10-traktor-serato-export.md)
+
 ### 오디오
 | 기능 | 내용 |
 |---|---|

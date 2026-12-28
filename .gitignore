@@ -4,3 +4,5 @@ dist
 .DS_Store
 test-audio/
 test-models/
+# 실사용 테스트에서 나온 라이브러리 파일(개인 경로·곡 정보가 들어 있음)
+artifacts/
