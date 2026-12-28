@@ -13,6 +13,7 @@ import { createBatch, etaSec } from '../lib/fs/batch-analyze';
 import { readFileTags } from '../lib/fs/rename';
 import type { ParsedLibrary } from '../lib/library/types';
 import { loadEnergyWeights } from '../lib/store/db';
+import { CleanupPanel } from './CleanupPanel';
 import { DupesPanel } from './DupesPanel';
 import { ReconcilePanel } from './ReconcilePanel';
 import { TidyFilesPanel } from './TidyFilesPanel';
@@ -348,8 +349,11 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
         <span className="small">{new Date(j.at).toLocaleString()} · {j.items[0]?.kind === 'rename' ? `이름 바꾸기 ${j.items.length}곡` : j.items[0]?.kind === 'trash' ? `휴지통으로 옮기기 ${j.items.length}개` : `태그 쓰기 ${j.items.length}곡 · 백업 ${BACKUP_DIR}/${j.id}`}</span>
         <button className="ghost sm" onClick={() => undo(j)} disabled={!!busy}>되돌리기</button>
       </div>)}
-      <p className="small muted">이름 바꾸기는 원래 이름으로, 휴지통으로 옮긴 파일은 원래 자리로, 태그 쓰기는 백업으로 되돌립니다(되돌린 곡의 백업은 지워요). 적용한 뒤 다른 프로그램이 고친 파일은 되돌리지 않고 알려 드려요. 백업 폴더는 확인이 끝나면 직접 지우셔도 됩니다.</p>
+      <p className="small muted">이름 바꾸기는 원래 이름으로, 휴지통으로 옮긴 파일은 원래 자리로, 태그 쓰기는 백업으로 되돌립니다(되돌린 곡의 백업은 지워요). 적용한 뒤 다른 프로그램이 고친 파일은 되돌리지 않고 알려 드려요. 백업·휴지통 폴더는 확인이 끝나면 아래 "정리용 폴더 비우기"에서 비울 수 있어요.</p>
     </div>}
+
+    {dir && access === 'granted' && <CleanupPanel dir={dir} journals={journals.filter((j) => j.rootName === dir.name)} refreshKey={entries}
+      onDone={refreshJournals} />}
   </section>;
 }
 

@@ -218,3 +218,28 @@ describe('applyTrash', () => {
     expect(await bytesOf(dir, 'a.mp3')).toEqual(mp3());
   });
 });
+
+describe('휴지통·백업 비우기', async () => {
+  const { measure, emptyFolder, journalsAfterEmpty } = await import('../cleanup');
+  it('크기를 재고, 비우고, 관련 기록을 고른다', async () => {
+    const { root, dir } = music();
+    const entries = await scanFolder(dir);
+    const trash = await applyTrash(dir, [entries.find((e) => e.path === 'a.mp3')!]);
+    const tags = await applyTagChanges(dir, [{ entry: entries.find((e) => e.path === 'House/b.mp3')!, after: { key: '8A (Am)' } }], { backup: true });
+    expect(await measure(dir, 'trash')).toEqual({ files: 1, bytes: mp3().length, sample: ['a.mp3'] });
+    expect((await measure(dir, 'backup'))!.files).toBe(2); // 원본 사본 + 기록.json
+
+    const journals = [trash.journal!, tags.journal!];
+    expect(journalsAfterEmpty(journals, 'trash').map((x) => [x.journal.id, x.remaining.length])).toEqual([[trash.journal!.id, 0]]);
+    expect(journalsAfterEmpty(journals, 'backup').map((x) => x.journal.id)).toEqual([tags.journal!.id]);
+
+    await emptyFolder(dir, 'trash');
+    expect(await measure(dir, 'trash')).toBeUndefined();
+    expect(root.kids.has(TRASH_DIR)).toBe(false);
+    expect(root.kids.has(BACKUP_DIR)).toBe(true); // 다른 폴더는 그대로
+    expect(root.kids.has('House')).toBe(true);
+  });
+  it('폴더가 없으면 크기 없음', async () => {
+    expect(await measure(music().dir, 'backup')).toBeUndefined();
+  });
+});

@@ -86,7 +86,7 @@ export function DupesPanel({ resetKey, dir, entries, library, onApplied }: {
     try {
       const res = await applyTrash(dir, chosen, { onProgress: (d, t) => setBusy(`옮기는 중… ${d}/${t}`) });
       if (res.journal) await saveJournal(res.journal);
-      setReport({ ok: `${res.done.length}개 파일을 ${TRASH_DIR} 폴더로 옮겼습니다. 확인이 끝나면 그 폴더를 직접 비우세요. 아래 "적용 기록"에서 되돌릴 수 있어요.`, problems: res.failed.map((f) => `${f.path}: ${f.reason}`) });
+      setReport({ ok: `${res.done.length}개 파일을 ${TRASH_DIR} 폴더로 옮겼습니다. 아래 "적용 기록"에서 되돌릴 수 있고, 확인이 끝나면 "정리용 폴더 비우기"에서 비울 수 있어요.`, problems: res.failed.map((f) => `${f.path}: ${f.reason}`) });
       await onApplied();
     } catch (e) {
       setError(e instanceof Error ? e.message : '옮기지 못했습니다.');
