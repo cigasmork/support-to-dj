@@ -1,17 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AudioView } from './components/AudioView';
-import { FolderView } from './components/FolderView';
-import { ConvertView } from './components/ConvertView';
-import { CratesView } from './components/CratesView';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { DropZone } from './components/DropZone';
-import { GigCheckView } from './components/GigCheckView';
-import { KeyWheelView } from './components/KeyWheelView';
-import { LibraryView } from './components/LibraryView';
-import { MatchView } from './components/MatchView';
-import { SetBuilderView } from './components/SetBuilderView';
-import { TidyView } from './components/TidyView';
+import { lazyView, preloadWhenIdle } from './lib/lazy-view';
 import { parseInWorker } from './lib/library/client';
-import { sampleRekordboxXml } from './lib/library/sample';
 import type { ParsedLibrary } from './lib/library/types';
 import { clearLibrary, loadFixed, loadLibrary, saveFixed, saveLibrary } from './lib/store/db';
 
@@ -44,6 +34,19 @@ function routeFromHash(): Route {
   return 'library';
 }
 
+// 화면마다 따로 받는다(첫 화면에 필요 없는 코드를 미루기)
+const AudioView = lazyView(() => import('./components/AudioView').then((m) => m.AudioView));
+const FolderView = lazyView(() => import('./components/FolderView').then((m) => m.FolderView));
+const ConvertView = lazyView(() => import('./components/ConvertView').then((m) => m.ConvertView));
+const CratesView = lazyView(() => import('./components/CratesView').then((m) => m.CratesView));
+const GigCheckView = lazyView(() => import('./components/GigCheckView').then((m) => m.GigCheckView));
+const KeyWheelView = lazyView(() => import('./components/KeyWheelView').then((m) => m.KeyWheelView));
+const LibraryView = lazyView(() => import('./components/LibraryView').then((m) => m.LibraryView));
+const MatchView = lazyView(() => import('./components/MatchView').then((m) => m.MatchView));
+const SetBuilderView = lazyView(() => import('./components/SetBuilderView').then((m) => m.SetBuilderView));
+const TidyView = lazyView(() => import('./components/TidyView').then((m) => m.TidyView));
+const VIEWS = [LibraryView, KeyWheelView, GigCheckView, SetBuilderView, CratesView, MatchView, TidyView, AudioView, FolderView, ConvertView];
+
 type Saved = { names: string[]; count: number } | undefined;
 
 export default function App() {
@@ -52,6 +55,8 @@ export default function App() {
   // 이 브라우저에 저장된 라이브러리(다른 파일을 고르는 동안 다시 열 수 있게)
   const [saved, setSaved] = useState<Saved>();
   const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
+  // 첫 화면을 그린 뒤 한가할 때 다른 화면 코드도 미리 받아 둔다(탭을 바꿀 때 기다리지 않게)
+  useEffect(() => { preloadWhenIdle(VIEWS); }, []);
 
   // 새로고침해도 마지막 라이브러리가 남도록 저장소에서 불러온다(#sample이면 예시가 우선)
   useEffect(() => {
@@ -109,7 +114,8 @@ export default function App() {
     [run],
   );
 
-  const onSample = useCallback(() => {
+  const onSample = useCallback(async () => {
+    const { sampleRekordboxXml } = await import('./lib/library/sample');
     const bytes = new TextEncoder().encode(sampleRekordboxXml());
     run([{ name: '예시 라이브러리 (Rekordbox)', buffer: bytes.buffer as ArrayBuffer }], false);
   }, [run]);
@@ -214,6 +220,7 @@ export default function App() {
         <span className="top-note" title="파일은 이 브라우저 안에서만 처리합니다. 서버로 보내지 않아요.">업로드 없음 · 브라우저에서만 처리</span>
       </header>
 
+      <Suspense fallback={<main className="intro"><p className="muted" role="status">화면을 불러오는 중…</p></main>}>
       {route === 'folder' ? (
         <FolderView library={library} />
       ) : route === 'audio' ? (
@@ -272,6 +279,7 @@ export default function App() {
           <ExportGuide />
         </main>
       )}
+      </Suspense>
     </div>
   );
 }
