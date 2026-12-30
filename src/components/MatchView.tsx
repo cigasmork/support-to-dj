@@ -144,7 +144,7 @@ export function MatchView({ library, onLoadSample }: { library: ParsedLibrary | 
           onChange={(e) => setText(e.target.value)}
           rows={8}
           spellCheck={false}
-          placeholder={'한 줄에 한 곡씩. 예)\n1. Bicep - Glue\n[00:12:30] Peggy Gou – Starry Night (Extended Mix) [Label]\nStrings of Life by Rhythim Is Rhythim\n\nm3u, CSV(아티스트·제목 열)도 그대로 붙여 넣으면 됩니다.'}
+          placeholder={'한 줄에 한 곡씩. 예)\n1. Bicep - Glue\n[00:12:30] Peggy Gou – Starry Night (Extended Mix) [Label]\nStrings of Life by Rhythim Is Rhythim\n\nm3u, CSV(아티스트·제목 열)도 그대로 붙여 넣으면 돼요.'}
         />
         <div className="match-input-actions">
           <button className="ghost sm" onClick={() => fileRef.current?.click()}>
@@ -183,7 +183,7 @@ export function MatchView({ library, onLoadSample }: { library: ParsedLibrary | 
               <span className="kw-label">플레이리스트 이름</span>
               <input value={name} onChange={(e) => setName(e.target.value)} />
             </label>
-            <ExportButtons job={exportJob} platform={library.platform} disabled={!picked.length} label={`체크한 ${picked.length}곡을:`} />
+            <ExportButtons job={exportJob} platform={library.platform} disabled={!picked.length} label={`체크한 ${picked.length}곡을`} />
             <div className="gig-actions">
               <button className="ghost sm" onClick={copyMissing} disabled={!counts.missing}>
                 없는 곡 {counts.missing}개 복사

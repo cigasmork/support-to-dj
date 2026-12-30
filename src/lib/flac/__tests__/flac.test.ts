@@ -196,7 +196,7 @@ describe('WAV 읽기', () => {
     const res = convertToFlac(wav, {}, undefined);
     expect(res.verified).toBe(true);
     expect(res.lossless).toBe(false);
-    expect(res.warnings.join()).toMatch(/완전한 무손실은 아닙니다/);
+    expect(res.warnings.join()).toMatch(/완전한 무손실은 아니에요/);
   });
 
   it('LIST/INFO와 id3 청크에서 태그를 읽는다', () => {
@@ -218,7 +218,7 @@ describe('WAV 읽기', () => {
     const wav = encodeWav(pcm);
     new DataView(wav.buffer).setUint16(20, 2, true); // ADPCM
     expect(() => decodeWav(wav)).toThrowError(/압축된 WAV/);
-    expect(() => decodeWav(ascii('RIFF0000AVI LIST'))).toThrowError(/WAV 파일이 아닙니다/);
+    expect(() => decodeWav(ascii('RIFF0000AVI LIST'))).toThrowError(/WAV 파일이 아니에요/);
   });
 });
 

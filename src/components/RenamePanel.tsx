@@ -91,7 +91,7 @@ export function RenamePanel({ resetKey, dir, entries, targets, analyzed, library
 
   const apply = async () => {
     setConfirming(false); setReport(undefined); setExportTracks(undefined);
-    if (!(await ensurePermission(dir, 'readwrite'))) { setReport({ ok: '', problems: ['쓰기 권한을 받지 못해 바꾸지 않았습니다.'] }); return; }
+    if (!(await ensurePermission(dir, 'readwrite'))) { setReport({ ok: '', problems: ['쓰기 권한을 받지 못해 바꾸지 않았어요.'] }); return; }
     const work = chosen.map((r) => ({ entry: r.entry, to: r.to! }));
     setBusy(`이름 바꾸는 중… 0/${work.length}`);
     try {
@@ -99,11 +99,11 @@ export function RenamePanel({ resetKey, dir, entries, targets, analyzed, library
       if (res.journal) await saveJournal(res.journal);
       const moved = res.done.flatMap((d) => { const t = inLibrary.get(d.from); return t ? [withNewFileName(t, d.to.split('/').pop()!)] : []; });
       setExportTracks(moved.length ? moved : undefined);
-      setReport({ ok: `${res.done.length}곡의 이름을 바꿨습니다. 아래 "적용 기록"에서 되돌릴 수 있어요.`, problems: res.failed.map((f) => `${f.path}: ${f.reason}`) });
+      setReport({ ok: `${res.done.length}곡의 이름을 바꿨어요. 아래 "적용 기록"에서 되돌릴 수 있어요.`, problems: res.failed.map((f) => `${f.path}: ${f.reason}`) });
       setExcluded(new Set());
       await onApplied();
     } catch (e) {
-      setReport({ ok: '', problems: [e instanceof Error ? e.message : '이름을 바꾸지 못했습니다.'] });
+      setReport({ ok: '', problems: [e instanceof Error ? e.message : '이름을 바꾸지 못했어요.'] });
     } finally { setBusy(undefined); }
   };
 
@@ -118,7 +118,7 @@ export function RenamePanel({ resetKey, dir, entries, targets, analyzed, library
         <span className="muted">넣기:</span>
         {TOKENS.map((t) => <button key={t.token} className="ghost sm" onClick={() => setTemplate((s) => `${s}{${t.token}}`)} title={`{${t.token}}`}>{t.label}</button>)}
       </div>
-      <p className="small muted">{'{항목}'}은 태그 값으로 바뀌고, 값이 없으면 그 곡은 막힙니다. {'<…>'}로 감싼 부분은 값이 없으면 통째로 빠져요. 예: {'{artist} - {title}< ({camelot})>'} · 확장자와 폴더는 그대로 둡니다.</p>
+      <p className="small muted">{'{항목}'}은 태그 값으로 바뀌고, 값이 없으면 그 곡은 막혀요. {'<…>'}로 감싼 부분은 값이 없으면 통째로 빠져요. 예: {'{artist} - {title}< ({camelot})>'} · 확장자와 폴더는 그대로 둬요.</p>
       <label className="small"><input type="checkbox" checked={useAnalysis} onChange={(e) => setUseAnalysis(e.target.checked)} /> 태그에 키·BPM·에너지가 없으면 분석한 값으로 채우기</label>
     </div>
 
@@ -143,16 +143,16 @@ export function RenamePanel({ resetKey, dir, entries, targets, analyzed, library
           </tr>;
         })}</tbody>
       </table>
-      {rows.length > 500 && <p className="small muted">{rows.length.toLocaleString()}곡 중 처음 500곡만 보여 줍니다. 적용은 전체에 됩니다.</p>}
-      {inLibrary.size > 0 && <p className="small warn">불러온 {library?.platform} 라이브러리에 있는 곡 {inLibrary.size}곡의 경로가 바뀝니다. DJ 앱에서는 이 곡들이 "파일 없음"이 될 수 있어요. 바꾼 뒤 새 경로를 넣은 XML/NML을 내려받을 수 있게 해 드릴게요.</p>}
+      {rows.length > 500 && <p className="small muted">{rows.length.toLocaleString()}곡 중 처음 500곡만 보여 줘요. 적용은 전체에 돼요.</p>}
+      {inLibrary.size > 0 && <p className="small warn">불러온 {library?.platform} 라이브러리에 있는 곡 {inLibrary.size}곡의 경로가 바뀌어요. DJ 앱에서는 이 곡들이 "파일 없음"이 될 수 있어요. 바꾼 뒤 새 경로를 넣은 XML/NML을 내려받을 수 있게 해 드릴게요.</p>}
       {!library && count.ready > 0 && <p className="small muted">DJ 앱 라이브러리에 등록된 곡이면 경로가 끊길 수 있어요. 라이브러리 화면에서 XML/NML을 먼저 불러오면 어떤 곡이 영향을 받는지 알려 드려요.</p>}
 
       {!confirming ? <div className="fw-actions">
         <button className="btn-acc" onClick={() => setConfirming(true)} disabled={!chosen.length || !!busy}>이름 바꾸기 ({chosen.length}곡)</button>
       </div> : <div className="fw-confirm" role="alertdialog" aria-label="이름 바꾸기 확인">
-        <p><b>{chosen.length}곡</b>의 파일 이름을 바꿉니다. 같은 폴더 안에서 이름만 바뀌고 내용은 그대로예요.</p>
-        <p className="small">되돌리기 기록을 남깁니다. 브라우저에 따라 이름 바꾸기 대신 "새 이름으로 복사 후 원래 파일 삭제"로 처리될 수 있어서, 잠깐 곡 크기만큼 공간이 더 들고 파일의 수정 시각이 바뀔 수 있어요.</p>
-        {inLibrary.size > 0 && <p className="small warn">라이브러리에 있는 {inLibrary.size}곡은 DJ 앱에서 경로를 다시 잡아야 합니다.</p>}
+        <p><b>{chosen.length}곡</b>의 파일 이름을 바꿔요. 같은 폴더 안에서 이름만 바뀌고 내용은 그대로예요.</p>
+        <p className="small">되돌리기 기록을 남겨요. 브라우저에 따라 이름 바꾸기 대신 "새 이름으로 복사 후 원래 파일 삭제"로 처리될 수 있어서, 잠깐 곡 크기만큼 공간이 더 들고 파일의 수정 시각이 바뀔 수 있어요.</p>
+        {inLibrary.size > 0 && <p className="small warn">라이브러리에 있는 {inLibrary.size}곡은 DJ 앱에서 경로를 다시 잡아야 해요.</p>}
         <div className="fw-actions">
           <button className="btn-acc" onClick={apply}>바꾸기</button>
           <button className="ghost" onClick={() => setConfirming(false)}>취소</button>
@@ -166,7 +166,7 @@ export function RenamePanel({ resetKey, dir, entries, targets, analyzed, library
       {report.problems.length > 0 && <ul className="small warn">{report.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
     </div>}
     {exportTracks && library && <div className="fw-confirm">
-      <p className="small">라이브러리에 있던 <b>{exportTracks.length}곡</b>을 새 경로로 바꾼 파일이에요. 큐·그리드·태그는 라이브러리에서 읽은 그대로 들어갑니다.</p>
+      <p className="small">라이브러리에 있던 <b>{exportTracks.length}곡</b>을 새 경로로 바꾼 파일이에요. 큐·그리드·태그는 라이브러리에서 읽은 그대로 들어가요.</p>
       <ExportButtons
         platform={library.platform}
         formats={['rekordbox', 'traktor']}

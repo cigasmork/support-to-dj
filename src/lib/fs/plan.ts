@@ -25,7 +25,7 @@ export interface Reviewed {
 
 const TAG_FORMATS = /\.(mp3|flac|wav|wave|aif|aiff|aifc)$/i;
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
-const PATH_NOTE = 'DJ 앱 라이브러리에 등록된 곡이면 경로가 끊겨 큐·플레이리스트가 "파일 없음"이 될 수 있습니다.';
+const PATH_NOTE = 'DJ 앱 라이브러리에 등록된 곡이면 경로가 끊겨 큐·플레이리스트가 "파일 없음"이 될 수 있어요.';
 
 const dirOf = (p: string) => p.slice(0, p.lastIndexOf('/') + 1);
 const baseOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
@@ -38,12 +38,12 @@ export const trashPathOf = (path: string) => `${TRASH_DIR}/${path}`;
 
 /** Windows·macOS 양쪽에서 쓸 수 있는 파일 이름인지. 문제가 있으면 그 이유 */
 export function fileNameProblem(name: string): string | undefined {
-  if (!name.trim()) return '파일 이름이 비어 있습니다.';
-  if (/[\\/:*?"<>|\u0000-\u001f]/.test(name)) return '파일 이름에 쓸 수 없는 문자(\\ / : * ? " < > |)가 있습니다.';
-  if (/[. ]$/.test(name)) return '파일 이름이 점이나 공백으로 끝나면 Windows에서 열 수 없습니다.';
-  if (name.startsWith('.')) return '점으로 시작하는 이름은 숨김 파일이 됩니다.';
-  if (RESERVED.test(name)) return 'Windows에서 쓸 수 없는 이름입니다.';
-  if (new TextEncoder().encode(name).length > 255) return '파일 이름이 너무 깁니다(255바이트 이하).';
+  if (!name.trim()) return '파일 이름이 비어 있어요.';
+  if (/[\\/:*?"<>|\u0000-\u001f]/.test(name)) return '파일 이름에 쓸 수 없는 문자(\\ / : * ? " < > |)가 있어요.';
+  if (/[. ]$/.test(name)) return '파일 이름이 점이나 공백으로 끝나면 Windows에서 열 수 없어요.';
+  if (name.startsWith('.')) return '점으로 시작하는 이름은 숨김 파일이 돼요.';
+  if (RESERVED.test(name)) return 'Windows에서 쓸 수 없는 이름이에요.';
+  if (new TextEncoder().encode(name).length > 255) return '파일 이름이 너무 길어요(255바이트 이하).';
   return undefined;
 }
 
@@ -67,38 +67,38 @@ export function reviewPlan(changes: Change[], existing: Iterable<string>): Revie
   const targets = new Map<string, Reviewed[]>();
   for (const r of out) {
     const c = r.change;
-    if (!files.has(fold(c.path))) { r.problems.push('폴더에 이 파일이 없습니다. 폴더를 다시 훑어 보세요.'); continue; }
+    if (!files.has(fold(c.path))) { r.problems.push('폴더에 이 파일이 없어요. 폴더를 다시 훑어 보세요.'); continue; }
     const same = byPath.get(fold(c.path))!;
 
     if (c.kind === 'tags') {
-      if (!TAG_FORMATS.test(c.path)) r.problems.push('이 형식은 태그를 직접 쓸 수 없습니다(MP3·FLAC·WAV·AIFF만).');
-      if (!c.after.key && c.after.energy === undefined && !textKeys(c.after).length) r.problems.push('쓸 값이 없습니다.');
-      for (const f of textKeys(c.after)) if (c.after.text![f]!.length > 4000) r.problems.push('태그 글자가 너무 깁니다(4000자까지).');
-      if (c.after.energy !== undefined && (!Number.isInteger(c.after.energy) || c.after.energy < 1 || c.after.energy > 10)) r.problems.push('에너지는 1~10 정수여야 합니다.');
-      if (same.filter((x) => x.change.kind === 'tags').length > 1) r.problems.push('같은 파일에 태그 변경이 두 번 있습니다.');
+      if (!TAG_FORMATS.test(c.path)) r.problems.push('이 형식은 태그를 직접 쓸 수 없어요(MP3·FLAC·WAV·AIFF만).');
+      if (!c.after.key && c.after.energy === undefined && !textKeys(c.after).length) r.problems.push('쓸 값이 없어요.');
+      for (const f of textKeys(c.after)) if (c.after.text![f]!.length > 4000) r.problems.push('태그 글자가 너무 길어요(4000자까지).');
+      if (c.after.energy !== undefined && (!Number.isInteger(c.after.energy) || c.after.energy < 1 || c.after.energy > 10)) r.problems.push('에너지는 1~10 정수여야 해요.');
+      if (same.filter((x) => x.change.kind === 'tags').length > 1) r.problems.push('같은 파일에 태그 변경이 두 번 있어요.');
       if (!r.problems.length && tagsMatch(c.before, c.after)) r.status = 'unchanged';
     } else if (c.kind === 'rename') {
       const problem = fileNameProblem(c.to);
       if (problem) r.problems.push(problem);
       else if (c.to === baseOf(c.path)) r.status = 'unchanged';
       else {
-        if (extOf(c.to) !== extOf(c.path)) r.problems.push('확장자는 바꿀 수 없습니다.');
+        if (extOf(c.to) !== extOf(c.path)) r.problems.push('확장자는 바꿀 수 없어요.');
         const target = dirOf(c.path) + c.to;
         const caseOnly = fold(target) === fold(c.path);
-        if (!caseOnly && files.has(fold(target))) r.problems.push(`같은 폴더에 "${c.to}" 파일이 이미 있습니다.`);
+        if (!caseOnly && files.has(fold(target))) r.problems.push(`같은 폴더에 "${c.to}" 파일이 이미 있어요.`);
         (targets.get(fold(target)) ?? targets.set(fold(target), []).get(fold(target))!).push(r);
-        if (same.filter((x) => x.change.kind === 'rename').length > 1) r.problems.push('같은 파일에 이름 바꾸기가 두 번 있습니다.');
+        if (same.filter((x) => x.change.kind === 'rename').length > 1) r.problems.push('같은 파일에 이름 바꾸기가 두 번 있어요.');
         r.notes.push(PATH_NOTE);
       }
     } else {
       const trashes = same.filter((x) => x.change.kind === 'trash');
-      if (trashes[0] !== r) { r.status = 'unchanged'; r.notes.push('이미 휴지통으로 옮길 목록에 있습니다.'); continue; }
-      for (const other of same) if (other.change.kind !== 'trash') other.problems.push('휴지통으로 옮길 파일이라 다른 변경은 하지 않습니다.');
-      r.notes.push(`${TRASH_DIR} 폴더로 옮깁니다. 직접 확인한 뒤 비우세요.`, PATH_NOTE);
+      if (trashes[0] !== r) { r.status = 'unchanged'; r.notes.push('이미 휴지통으로 옮길 목록에 있어요.'); continue; }
+      for (const other of same) if (other.change.kind !== 'trash') other.problems.push('휴지통으로 옮길 파일이라 다른 변경은 하지 않아요.');
+      r.notes.push(`${TRASH_DIR} 폴더로 옮겨요. 직접 확인한 뒤 비우세요.`, PATH_NOTE);
     }
   }
   for (const group of targets.values()) {
-    if (group.length > 1) for (const r of group) r.problems.push('다른 파일도 같은 이름으로 바꾸려 합니다.');
+    if (group.length > 1) for (const r of group) r.problems.push('다른 파일도 같은 이름으로 바꾸려 해요.');
   }
   for (const r of out) if (r.problems.length) r.status = 'blocked';
   return out;

@@ -38,11 +38,11 @@ export async function measure(root: DirHandleLike, target: CleanupTarget, sample
 /** 정리용 폴더를 통째로 지운다(되돌릴 수 없음). 정해 둔 두 폴더 말고는 지우지 않는다 */
 export async function emptyFolder(root: DirHandleLike, target: CleanupTarget): Promise<void> {
   const name = DIR_OF[target];
-  if (name !== TRASH_DIR && name !== BACKUP_DIR) throw new Error('지울 수 없는 폴더입니다.');
-  if (!root.removeEntry) throw new Error('이 브라우저는 폴더를 지울 수 없습니다.');
+  if (name !== TRASH_DIR && name !== BACKUP_DIR) throw new Error('지울 수 없는 폴더예요.');
+  if (!root.removeEntry) throw new Error('이 브라우저는 폴더를 지울 수 없어요.');
   await root.removeEntry(name, { recursive: true });
   try { await root.getDirectoryHandle(name); } catch { return; }
-  throw new Error('폴더가 아직 남아 있습니다. 다른 프로그램이 파일을 쓰고 있는지 확인해 주세요.');
+  throw new Error('폴더가 아직 남아 있어요. 다른 프로그램이 파일을 쓰고 있는지 확인해 주세요.');
 }
 
 const uses = (it: JournalItem, target: CleanupTarget) => (target === 'trash' ? it.kind === 'trash' : 'backup' in it);

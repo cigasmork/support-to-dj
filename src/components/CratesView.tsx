@@ -351,7 +351,7 @@ function Detail({
         </div>
       )}
 
-      <ExportButtons job={exportJob} platform={library.platform} disabled={!tracks.length} label="이 크레이트를:" />
+      <ExportButtons job={exportJob} platform={library.platform} disabled={!tracks.length} label="이 크레이트를" />
       <div className="gig-actions">
         {mine ? (
           <button className="ghost sm cr-del" onClick={onDelete}>
@@ -503,10 +503,10 @@ const familyOf = (g: string | undefined) => genreFamily(g)?.id;
 function Head() {
   return (
     <section className="kw-head">
-      <span className="eyebrow">Smart crates</span>
+      <span className="eyebrow">크레이트</span>
       <h1>규칙으로 만드는 크레이트</h1>
       <p className="muted">
-        장르, 템포, 키, 에너지, 추가한 날, 재생 기록으로 곡을 자동으로 묶어요. 에너지는 화면에 반올림해 표시하지만 필터는 반올림 전 값을 비교합니다. 예를 들어 E~7이 정확히 7인 것은 아닙니다. 규칙만 저장하니 라이브러리를 새로 넣으면 내용이 저절로 바뀌어요. 여러 크레이트를 골라
+        장르, 템포, 키, 에너지, 추가한 날, 재생 기록으로 곡을 자동으로 묶어요. 에너지는 화면에 반올림해 표시하지만 필터는 반올림 전 값을 비교해요. 예를 들어 E~7이 정확히 7인 것은 아니에요. 규칙만 저장하니 라이브러리를 새로 넣으면 내용이 저절로 바뀌어요. 여러 크레이트를 골라
         m3u8 묶음이나 폴더가 있는 Rekordbox XML로 한 번에 내보낼 수 있어요.
       </p>
     </section>

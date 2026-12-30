@@ -15,6 +15,7 @@ import './match.css';
 import './crates.css';
 import './tidy.css';
 import './audio.css';
+import './touch.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

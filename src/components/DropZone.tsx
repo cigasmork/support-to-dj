@@ -1,6 +1,15 @@
 import { useRef, useState } from 'react';
 
-export function DropZone({ onFiles, busy }: { onFiles: (files: File[]) => void; busy: boolean }) {
+export function DropZone({
+  onFiles,
+  busy,
+  files = '.xml · .nml · database V2 · .crate (여러 개 동시에 가능)',
+}: {
+  onFiles: (files: File[]) => void;
+  busy: boolean;
+  /** 넣을 파일 이름(앱을 고르면 그 앱의 파일만) */
+  files?: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [hover, setHover] = useState(false);
 
@@ -23,7 +32,7 @@ export function DropZone({ onFiles, busy }: { onFiles: (files: File[]) => void; 
         <span />
       </div>
       <strong>{busy ? '읽는 중…' : '여기에 끌어다 놓거나 눌러서 고르기'}</strong>
-      <small>.xml · .nml · database V2 · .crate (여러 개 동시에 가능)</small>
+      <small>{files}</small>
       <input
         ref={input}
         type="file"

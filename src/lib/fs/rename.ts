@@ -77,7 +77,7 @@ export type RenderResult = { name: string } | { missing: string[] } | { error: s
 
 /** 규칙으로 새 파일 이름(확장자 포함)을 만든다. 확장자는 지금 것을 그대로 쓴다. */
 export function renderName(template: string, info: NameInfo, ext: string): RenderResult {
-  if (/[<>]/.test(template.replace(/<[^<>]*>/g, ''))) return { error: '"<"와 ">"는 짝을 맞춰 써야 합니다.' };
+  if (/[<>]/.test(template.replace(/<[^<>]*>/g, ''))) return { error: '"<"와 ">"는 짝을 맞춰 써야 해요.' };
   const unknown = [...template.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((t) => !TOKENS.some((x) => x.token === t));
   if (unknown.length) return { error: `모르는 항목: ${unknown.map((t) => `{${t}}`).join(', ')}` };
   const fill = (part: string, missing: string[]) => part.replace(/\{(\w+)\}/g, (_, t: string) => {
@@ -96,7 +96,7 @@ export function renderName(template: string, info: NameInfo, ext: string): Rende
   }
   let base = cleanName(out);
   if (missing.length) return { missing: [...new Set(missing)] };
-  if (!base) return { error: '이름이 비었습니다.' };
+  if (!base) return { error: '이름이 비었어요.' };
   // 255바이트 제한: 넘치면 뒤를 자른다(확장자는 남긴다)
   while (utf8(base + ext) > 240) base = base.slice(0, -1).trimEnd();
   return { name: base + ext };

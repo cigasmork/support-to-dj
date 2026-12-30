@@ -30,7 +30,7 @@ export function parseLibraryFiles(files: InputFile[], options?: ParseOptions): P
     if (crates.length) {
       throw new LibraryError(
         'serato_crate_only',
-        '크레이트 파일만 있습니다. 음악 폴더의 _Serato_ 폴더에 있는 "database V2" 파일을 크레이트와 함께 넣어 주세요.',
+        '크레이트 파일만 있어요. 음악 폴더의 _Serato_ 폴더에 있는 "database V2" 파일을 크레이트와 함께 넣어 주세요.',
       );
     }
     if (detected.some((d) => d.kind === 'audio')) {
@@ -41,7 +41,7 @@ export function parseLibraryFiles(files: InputFile[], options?: ParseOptions): P
     }
     throw new LibraryError(
       'unknown_format',
-      '지원하지 않는 파일입니다. Rekordbox XML, Traktor NML, VirtualDJ database.xml, Apple Music Library.xml, Serato database V2를 지원합니다.',
+      '지원하지 않는 파일이에요. Rekordbox XML, Traktor NML, VirtualDJ database.xml, Apple Music Library.xml, Serato database V2를 지원해요.',
     );
   }
 
@@ -64,12 +64,12 @@ export function parseLibraryFiles(files: InputFile[], options?: ParseOptions): P
       default:
         lib = parseApple(root, opts);
     }
-    if (sanitized) lib.warnings.unshift('파일에 XML 규칙에 어긋나는 문자가 있어서 정리한 뒤 읽었습니다.');
+    if (sanitized) lib.warnings.unshift('파일에 XML 규칙에 어긋나는 문자가 있어서 정리한 뒤 읽었어요.');
   }
 
   if (libs.length > 1) {
     lib.warnings.push(
-      `라이브러리 파일이 ${libs.length}개라서 첫 번째(${main.file.name}, ${PLATFORM_LABEL[lib.platform]})만 읽었습니다.`,
+      `라이브러리 파일이 ${libs.length}개라서 첫 번째(${main.file.name}, ${PLATFORM_LABEL[lib.platform]})만 읽었어요.`,
     );
   }
   if (crates.length) {
@@ -79,12 +79,12 @@ export function parseLibraryFiles(files: InputFile[], options?: ParseOptions): P
         crates.map((c) => ({ fileName: c.file.name, paths: parseSeratoCrate(c.file.bytes) })),
       );
       lib.playlists.push(...playlists);
-      if (missing) lib.warnings.push(`크레이트에 있는 트랙 ${missing}곡을 데이터베이스에서 찾지 못했습니다.`);
+      if (missing) lib.warnings.push(`크레이트에 있는 트랙 ${missing}곡을 데이터베이스에서 찾지 못했어요.`);
     } else {
-      lib.warnings.push('Serato 크레이트는 Serato 데이터베이스와 함께 넣을 때만 읽을 수 있어서 무시했습니다.');
+      lib.warnings.push('Serato 크레이트는 Serato 데이터베이스와 함께 넣을 때만 읽을 수 있어서 무시했어요.');
     }
   }
   const ignored = detected.filter((d) => d.kind === 'audio' || d.kind === 'unknown').length;
-  if (ignored) lib.warnings.push(`라이브러리 파일이 아닌 파일 ${ignored}개는 무시했습니다.`);
+  if (ignored) lib.warnings.push(`라이브러리 파일이 아닌 파일 ${ignored}개는 무시했어요.`);
   return lib;
 }

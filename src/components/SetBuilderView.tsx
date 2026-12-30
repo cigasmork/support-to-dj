@@ -94,6 +94,8 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
   const set = (patch: Partial<SbState>) => setS((prev) => ({ ...prev, ...patch }));
   const [altFor, setAltFor] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  // 좁은 화면에서만 쓰는 설정 접기(넓은 화면에서는 왼쪽에 늘 보인다)
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // 내보낼 때 곡 사이 전환 지점을 메모리 큐로 넣을지(Rekordbox·Traktor)
   const [withCues, setWithCues] = useState(true);
   useEffect(() => writeHash(s), [s]);
@@ -202,263 +204,286 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
     <main className="sb">
       <Head />
 
-      <section className="sb-controls">
-        <div className="sb-ctl">
-          <span>목표 플레이타임</span>
-          <div className="seg-btns">
-            {LENGTHS.map((m) => (
-              <button key={m} className={s.minutes === m ? 'on' : ''} onClick={() => set({ minutes: m })}>
-                {m}분
-              </button>
-            ))}
-          </div>
-          <small className="muted">각 곡을 65%씩 재생한다고 가정한 예상 시간입니다.</small>
-        </div>
-        <div className="sb-ctl">
-          <span>에너지 곡선</span>
-          <div className="seg-btns">
-            {PRESET_ORDER.map((id) => (
-              <button key={id} className={s.preset === id ? 'on' : ''} onClick={() => pickPreset(id)} title={PRESETS[id].hint}>
-                {PRESETS[id].label}
-              </button>
-            ))}
-            {s.preset === 'custom' && <button className="on">직접 그림</button>}
-          </div>
-        </div>
-        <div className="sb-ctl">
-          <span>키 이동</span>
-          <div className="seg-btns">
-            <button className={!s.bold ? 'on' : ''} onClick={() => set({ bold: false })} title="블렌드 가능한 이동(같은 키, ±1, 장↔단) 위주">
-              안전
-            </button>
-            <button className={s.bold ? 'on' : ''} onClick={() => set({ bold: true })} title="올라가는 구간에서 +2·+7·대각선, 내려가는 구간에서 −2도 적극적으로">
-              과감
-            </button>
-          </div>
-        </div>
-        <label className="sb-ctl">
-          <span>대상</span>
-          <select value={s.playlistId ?? ''} onChange={(e) => set({ playlistId: e.target.value || undefined, locked: {}, excluded: [] })}>
-            <option value="">전체 라이브러리 ({tracks.length.toLocaleString()}곡)</option>
-            {library.playlists.map((p) => (
-              <option key={p.id} value={p.id}>
-                {[...p.path, p.name].join(' / ')} ({p.trackIds.length})
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="sb-ctl">
-          <span>BPM 범위 {result?.bpmRanges.length === 1 && !(s.bpmLo && s.bpmHi) ? <em className="muted">자동 {fmtBpm(result.bpmRanges[0][0])}–{fmtBpm(result.bpmRanges[0][1])}</em> : null}</span>
-          <div className="bpm-range">
-            <input inputMode="decimal" placeholder="최저" value={s.bpmLo ?? ''} onChange={(e) => set({ bpmLo: Number(e.target.value) || undefined })} />
-            <span>–</span>
-            <input inputMode="decimal" placeholder="최고" value={s.bpmHi ?? ''} onChange={(e) => set({ bpmHi: Number(e.target.value) || undefined })} />
-          </div>
-        </div>
-      </section>
-
-      <section className="sb-genres">
-        <span className="kw-label">장르</span>
-        <div className="genre-chips">
-          <button className={!s.families.length ? 'on' : ''} onClick={() => set({ families: [] })}>
-            전체
-          </button>
-          {famCounts.map(([f, n]) => {
-            const idx = s.families.indexOf(f);
-            return (
-              <button
-                key={f}
-                className={idx >= 0 ? 'on' : ''}
-                onClick={() => set({ families: idx >= 0 ? s.families.filter((x) => x !== f) : [...s.families, f] })}
-              >
-                {idx >= 0 && s.families.length > 1 ? <b>{idx + 1}</b> : null}
-                {FAMILIES[f].label} <span className="muted">{n}</span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="muted small">
-          {s.families.length > 1
-            ? `장르 여정: ${s.families.map((f) => FAMILIES[f].label).join(' → ')} 순서로 구간을 나눕니다. 장르가 바뀌는 곳에는 템포가 이어지는 곡을 둡니다.`
-            : s.families.length === 1
-              ? `${FAMILIES[s.families[0]].label}만 씁니다. 하나 더 고르면 장르 여정이 됩니다.`
-              : '장르를 하나 고르면 그 장르만, 여러 개를 순서대로 고르면 장르 여정이 됩니다.'}
-        </p>
-      </section>
-
-      <section className="sb-ends">
-        {(['0', '-1'] as const).map((k) => {
-          const t = lockedTrack(k);
-          return (
-            <div key={k} className="sb-end">
-              <span className="kw-label">{k === '0' ? '시작 곡' : '마지막 곡'}</span>
-              {t ? (
-                <div className="now-track">
-                  <KeyChip camelot={t.camelot} />
-                  <div>
-                    <b>{t.title}</b>
-                    <span className="muted small">
-                      {t.artist} · {t.bpm ? fmtBpm(t.bpm) : '–'} BPM
-                    </span>
-                  </div>
-                  <button
-                    className="x"
-                    aria-label="고정 풀기"
-                    onClick={() => {
-                      const next = { ...s.locked };
-                      delete next[k];
-                      set({ locked: next });
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-              ) : (
-                <TrackSearch
-                  tracks={playlist ? playlist.trackIds.map((id) => byId.get(id)!).filter(Boolean) : tracks}
-                  placeholder={k === '0' ? '이 곡으로 시작 (선택)' : '이 곡으로 끝 (선택)'}
-                  disabledReason={(x) => (!x.camelot ? '키 없음' : !x.bpm ? 'BPM 없음' : s.excluded.includes(x.id) ? '제외함' : undefined)}
-                  onPick={(x) => set({ locked: { ...s.locked, [k]: x.id } })}
-                />
-              )}
-            </div>
-          );
-        })}
-      </section>
-
-      <section className="sb-curve">
-        <CurveEditor points={s.points} onCommit={(p) => set({ points: p, preset: 'custom' })} dots={dots} segments={segNames} />
-        <p className="muted small">
-          선 = 목표 에너지 · 점 = 고른 곡의 실제 에너지(흐린 점은 장르·BPM으로 추정한 값). 큰 점을 위아래로 끌면 곡선이 바뀝니다.
-        </p>
-      </section>
-
-      <section className="sb-summary">
-        {result ? (
-          <>
-            <Stat label="곡" value={`${slots.length}`} sub={result.poolSize ? `${result.poolSize.toLocaleString()}곡 중` : undefined} />
-            <Stat label="예상 길이" value={fmtTime(result.totalSec)} sub="곡의 65%씩 튼다고 가정" />
-            <Stat label="키 충돌" value={String(result.clashes)} warn={result.clashes > 0} />
-            <Stat label="큰 템포 점프" value={String(result.bigJumps)} warn={result.bigJumps > 0} sub="6% 넘게 옮겨야 함" />
-            <Stat label="곡선 오차" value={result.energyError.toFixed(1)} sub="에너지 1~10 기준 평균" />
-          </>
-        ) : (
-          <p className="muted">{build.status === 'error' ? build.message : '만드는 중…'}</p>
-        )}
-        <div className="sb-actions">
-          <button className="btn-acc" onClick={() => set({ seed: s.seed + 1 })} disabled={build.status === 'building'}>
-            {build.status === 'building' ? '만드는 중…' : '다시 뽑기'}
-          </button>
-          <button className="ghost" onClick={copyList} disabled={!slots.length}>
-            {copied ? '복사했어요 ✓' : '트랙리스트 복사'}
-          </button>
-        </div>
-        <ExportButtons job={exportJob} platform={library.platform} disabled={!slots.length} label="내보내기:" />
-        <label className="sb-cues small">
-          <input type="checkbox" checked={withCues} onChange={(e) => setWithCues(e.target.checked)} /> 전환 큐 넣기
-          <span className="muted">
-            {' '}
-            · Rekordbox XML·Traktor NML에 곡 사이 아웃/인 지점을 메모리 큐("SB …")로 넣어요({cuePlan.added}개). 비트그리드로 계산한 8마디 단위 추정이라 DJ 앱에서 한 번
-            들어 보세요. 핫큐는 건드리지 않아요.
+      <div className="sb-panes">
+        <button className="ghost sb-toggle" aria-expanded={settingsOpen} aria-controls="sb-settings" onClick={() => setSettingsOpen((v) => !v)}>
+          <span>
+            설정 · {s.minutes}분 · {s.preset === 'custom' ? '직접 그림' : PRESETS[s.preset].label} · {s.bold ? '과감' : '안전'}
           </span>
-        </label>
-      </section>
+          <span className="muted">{settingsOpen ? '접기' : '바꾸기'}</span>
+        </button>
+        <div id="sb-settings" className={`sb-settings${settingsOpen ? ' open' : ''}`}>
+          <section className="sb-controls">
+            <div className="sb-ctl">
+              <span>목표 플레이타임</span>
+              <div className="seg-btns">
+                {LENGTHS.map((m) => (
+                  <button key={m} className={s.minutes === m ? 'on' : ''} onClick={() => set({ minutes: m })}>
+                    {m}분
+                  </button>
+                ))}
+              </div>
+              <small className="muted">각 곡을 65%씩 재생한다고 가정한 예상 시간이에요.</small>
+            </div>
+            <div className="sb-ctl">
+              <span>에너지 곡선</span>
+              <div className="seg-btns">
+                {PRESET_ORDER.map((id) => (
+                  <button key={id} className={s.preset === id ? 'on' : ''} onClick={() => pickPreset(id)} title={PRESETS[id].hint}>
+                    {PRESETS[id].label}
+                  </button>
+                ))}
+                {s.preset === 'custom' && <button className="on">직접 그림</button>}
+              </div>
+            </div>
+            <div className="sb-ctl">
+              <span>키 이동</span>
+              <div className="seg-btns">
+                <button className={!s.bold ? 'on' : ''} onClick={() => set({ bold: false })} title="블렌드 가능한 이동(같은 키, ±1, 장↔단) 위주">
+                  안전
+                </button>
+                <button className={s.bold ? 'on' : ''} onClick={() => set({ bold: true })} title="올라가는 구간에서 +2·+7·대각선, 내려가는 구간에서 −2도 적극적으로">
+                  과감
+                </button>
+              </div>
+            </div>
+            <label className="sb-ctl">
+              <span>대상</span>
+              <select value={s.playlistId ?? ''} onChange={(e) => set({ playlistId: e.target.value || undefined, locked: {}, excluded: [] })}>
+                <option value="">전체 라이브러리 ({tracks.length.toLocaleString()}곡)</option>
+                {library.playlists.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {[...p.path, p.name].join(' / ')} ({p.trackIds.length})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="sb-ctl">
+              <span>BPM 범위 {result?.bpmRanges.length === 1 && !(s.bpmLo && s.bpmHi) ? <em className="muted">자동 {fmtBpm(result.bpmRanges[0][0])}–{fmtBpm(result.bpmRanges[0][1])}</em> : null}</span>
+              <div className="bpm-range">
+                <input inputMode="decimal" placeholder="최저" aria-label="최저 BPM" value={s.bpmLo ?? ''} onChange={(e) => set({ bpmLo: Number(e.target.value) || undefined })} />
+                <span>–</span>
+                <input inputMode="decimal" placeholder="최고" aria-label="최고 BPM" value={s.bpmHi ?? ''} onChange={(e) => set({ bpmHi: Number(e.target.value) || undefined })} />
+              </div>
+            </div>
+          </section>
 
-      {(result?.warnings.length || s.excluded.length > 0) && (
-        <section className="notes">
-          {result?.warnings.map((w) => <p key={w}>{w}</p>)}
-          {s.excluded.length > 0 && (
-            <p>
-              이번 셋에서 뺀 곡 {s.excluded.length}개 ·{' '}
-              <button className="link" onClick={() => set({ excluded: [] })}>
-                모두 되돌리기
-              </button>
-            </p>
-          )}
-        </section>
-      )}
-
-      <ol className={`set-list${build.status === 'building' ? ' stale' : ''}`}>
-        {slots.map((sl, i) => {
-          const t = sl.track;
-          const tr = i > 0 ? describeTransition(slots[i - 1].track, t) : undefined;
-          const cp = i > 0 ? cuePlan.plans[i - 1] : undefined;
-          const newSeg = i > 0 && sl.segment !== slots[i - 1].segment;
-          return (
-            <Fragment key={`${i}-${t.id}`}>
-              {newSeg && segNames && <li className="seg-sep">→ {segNames[sl.segment]}</li>}
-              {tr && (
-                <li className={`trans ${tr.clash ? 'clash' : ''} ${tr.bigJump ? 'jump' : ''}`}>
-                  <span className={`trans-tempo t-${tr.tempo}`}>{TEMPO_LABEL[tr.tempo]}</span>
-                  <span className={`trans-key ${tr.move?.technique ?? ''}`}>{tr.keyText}</span>
-                  <span className="trans-text muted">{tr.tempoText}</span>
-                  {cp && (
-                    <span className="trans-cue small">
-                      {cp.skipped
-                        ? `전환 큐 없음: ${cp.skipped}`
-                        : `앞 곡 ${fmtTime(cp.outSec!)}부터 ${cp.tempo === 'echo' ? '에코 아웃' : cp.tempo === 'ride' ? '8마디 루프' : `${cp.bars}마디 겹침`} → 다음 곡 ${fmtTime(cp.inSec!)}에 넣기`}
-                    </span>
-                  )}
-                </li>
-              )}
-              <li className={`set-row${sl.locked ? ' locked' : ''}`}>
-                <span className="set-n">{i + 1}</span>
-                <span className="set-time num muted">{fmtTime(starts[i])}</span>
-                <KeyChip camelot={t.camelot} />
-                <div className="set-title">
-                  <b title={t.location}>
-                    {t.title}
-                    {t.mix && t.mix !== 'Original Mix' ? <span className="muted"> ({t.mix})</span> : null}
-                  </b>
-                  <span className="muted small">
-                    {t.artist || '아티스트 없음'}
-                    {t.genre ? ` · ${t.genre}` : ''} · 에너지 {sl.energy.estimated ? '약 ' : ''}E{Math.round(sl.energy.value)}
-                  </span>
-                </div>
-                <span className="set-bpm num">
-                  {fmtBpm(t.bpm!)}
-                  <small className="muted">목표 {fmtBpm(sl.target.bpm)}</small>
-                </span>
-                <span className="set-energy num" title={sl.energy.estimated ? '장르·BPM으로 추정한 에너지' : '태그된 에너지'}>
-                  <span className="ebar">
-                    <i style={{ width: `${sl.energy.value * 10}%` }} />
-                    <s style={{ left: `${sl.target.energy * 10}%` }} />
-                  </span>
-                  {energyLabel(sl.energy)}
-                </span>
-                <span className="set-btns">
-                  <button className={`icon${sl.locked ? ' on' : ''}`} onClick={() => toggleLock(i)} title={sl.locked ? '고정 풀기' : '이 자리에 고정(다시 뽑아도 유지)'}>
-                    {sl.locked ? '🔒' : '🔓'}
-                  </button>
-                  <button className={`ghost sm${altFor === i ? ' on' : ''}`} onClick={() => setAltFor(altFor === i ? null : i)}>
-                    바꾸기
-                  </button>
-                  <button className="ghost sm" onClick={() => exclude(i)} title="이번 셋에서 빼고 다시 만들기">
-                    빼기
-                  </button>
-                </span>
-              </li>
-              {altFor === i && result && (
-                <li className="alts">
-                  <span className="muted small">앞뒤 곡과 잘 맞는 대안</span>
-                  {alternativesFor(tracks, result, i, { bold: s.bold, excluded: s.excluded, poolIds: playlist?.trackIds, families: s.families, energies }).map(
-                    (a) => (
-                      <button key={a.track.id} className="alt" onClick={() => replace(i, a.track)}>
-                        <KeyChip camelot={a.track.camelot} />
-                        <span className="alt-title">
-                          {a.track.title} <span className="muted">· {a.track.artist}</span>
+          <section className="sb-ends">
+            {(['0', '-1'] as const).map((k) => {
+              const t = lockedTrack(k);
+              return (
+                <div key={k} className="sb-end">
+                  <span className="kw-label">{k === '0' ? '시작 곡' : '마지막 곡'}</span>
+                  {t ? (
+                    <div className="now-track">
+                      <KeyChip camelot={t.camelot} />
+                      <div>
+                        <b>{t.title}</b>
+                        <span className="muted small">
+                          {t.artist} · {t.bpm ? fmtBpm(t.bpm) : '–'} BPM
                         </span>
-                        <span className="num muted small">{fmtBpm(a.track.bpm!)}</span>
-                        <span className="alt-go">이걸로</span>
+                      </div>
+                      <button
+                        className="x"
+                        aria-label="고정 풀기"
+                        onClick={() => {
+                          const next = { ...s.locked };
+                          delete next[k];
+                          set({ locked: next });
+                        }}
+                      >
+                        ×
                       </button>
-                    ),
+                    </div>
+                  ) : (
+                    <TrackSearch
+                      tracks={playlist ? playlist.trackIds.map((id) => byId.get(id)!).filter(Boolean) : tracks}
+                      placeholder={k === '0' ? '이 곡으로 시작 (선택)' : '이 곡으로 끝 (선택)'}
+                      disabledReason={(x) => (!x.camelot ? '키 없음' : !x.bpm ? 'BPM 없음' : s.excluded.includes(x.id) ? '제외함' : undefined)}
+                      onPick={(x) => set({ locked: { ...s.locked, [k]: x.id } })}
+                    />
                   )}
+                </div>
+              );
+            })}
+          </section>
+
+          <section className="sb-genres">
+            <span className="kw-label">장르</span>
+            <div className="genre-chips">
+              <button className={!s.families.length ? 'on' : ''} onClick={() => set({ families: [] })}>
+                전체
+              </button>
+              {famCounts.map(([f, n]) => {
+                const idx = s.families.indexOf(f);
+                return (
+                  <button
+                    key={f}
+                    className={idx >= 0 ? 'on' : ''}
+                    onClick={() => set({ families: idx >= 0 ? s.families.filter((x) => x !== f) : [...s.families, f] })}
+                  >
+                    {idx >= 0 && s.families.length > 1 ? <b>{idx + 1}</b> : null}
+                    {FAMILIES[f].label} <span className="muted">{n}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="muted small">
+              {s.families.length > 1
+                ? `장르 여정: ${s.families.map((f) => FAMILIES[f].label).join(' → ')} 순서로 구간을 나눠요. 장르가 바뀌는 곳에는 템포가 이어지는 곡을 둬요.`
+                : s.families.length === 1
+                  ? `${FAMILIES[s.families[0]].label}만 써요. 하나 더 고르면 장르 여정이 돼요.`
+                  : '장르를 하나 고르면 그 장르만, 여러 개를 순서대로 고르면 장르 여정이 돼요.'}
+            </p>
+          </section>
+
+          <label className="sb-cues small">
+            <input type="checkbox" checked={withCues} onChange={(e) => setWithCues(e.target.checked)} /> 내보낼 때 전환 큐 넣기
+            <span className="muted">
+              {' '}
+              · Rekordbox XML·Traktor NML에 곡 사이 아웃/인 지점을 메모리 큐("SB …")로 넣어요({cuePlan.added}개). 비트그리드로 계산한 8마디 단위 추정이라 DJ 앱에서 한 번
+              들어 보세요. 핫큐는 건드리지 않아요.
+            </span>
+          </label>
+        </div>
+
+        <div className="sb-result">
+          <section className="sb-bar" aria-label="만든 셋">
+            {result ? (
+              <ul className="lib-sum" aria-label="요약">
+                <li title={result.poolSize ? `${result.poolSize.toLocaleString()}곡 중에서 골랐어요` : undefined}>
+                  <b>{slots.length}곡</b>
                 </li>
+                <li title="곡의 65%씩 튼다고 가정한 예상 길이">
+                  <b>{fmtTime(result.totalSec)}</b>
+                </li>
+                <li className={result.clashes ? 'warn' : ''}>
+                  키 충돌 <b>{result.clashes}</b>
+                </li>
+                <li className={result.bigJumps ? 'warn' : ''} title="템포를 6% 넘게 옮겨야 하는 곳">
+                  큰 템포 점프 <b>{result.bigJumps}</b>
+                </li>
+                <li title="에너지 1~10 기준, 목표와의 평균 차이">
+                  곡선 오차 <b>{result.energyError.toFixed(1)}</b>
+                </li>
+              </ul>
+            ) : (
+              <p className="muted small">{build.status === 'error' ? build.message : '만드는 중…'}</p>
+            )}
+            <div className="sb-actions">
+              <button className="btn-acc sm" onClick={() => set({ seed: s.seed + 1 })} disabled={build.status === 'building'}>
+                {build.status === 'building' ? '만드는 중…' : '다시 뽑기'}
+              </button>
+              <button className="ghost sm" onClick={copyList} disabled={!slots.length}>
+                {copied ? '복사했어요 ✓' : '트랙리스트 복사'}
+              </button>
+              <ExportButtons job={exportJob} platform={library.platform} disabled={!slots.length} />
+            </div>
+          </section>
+
+          <section className="sb-curve">
+            <CurveEditor points={s.points} onCommit={(p) => set({ points: p, preset: 'custom' })} dots={dots} segments={segNames} />
+            <p className="muted small">
+              선 = 목표 에너지 · 점 = 고른 곡의 실제 에너지(흐린 점은 장르·BPM으로 추정한 값). 큰 점을 위아래로 끌면 곡선이 바뀌어요.
+            </p>
+          </section>
+
+          {(result?.warnings.length || s.excluded.length > 0) && (
+            <section className="notes">
+              {result?.warnings.map((w) => <p key={w}>{w}</p>)}
+              {s.excluded.length > 0 && (
+                <p>
+                  이번 셋에서 뺀 곡 {s.excluded.length}개 ·{' '}
+                  <button className="link" onClick={() => set({ excluded: [] })}>
+                    모두 되돌리기
+                  </button>
+                </p>
               )}
-            </Fragment>
-          );
-        })}
-      </ol>
+            </section>
+          )}
+
+          <ol className={`set-list${build.status === 'building' ? ' stale' : ''}`}>
+            {slots.map((sl, i) => {
+              const t = sl.track;
+              const tr = i > 0 ? describeTransition(slots[i - 1].track, t) : undefined;
+              const cp = i > 0 ? cuePlan.plans[i - 1] : undefined;
+              const newSeg = i > 0 && sl.segment !== slots[i - 1].segment;
+              return (
+                <Fragment key={`${i}-${t.id}`}>
+                  {newSeg && segNames && <li className="seg-sep">→ {segNames[sl.segment]}</li>}
+                  {tr && (
+                    <li className={`trans ${tr.clash ? 'clash' : ''} ${tr.bigJump ? 'jump' : ''}`}>
+                      <span className={`trans-tempo t-${tr.tempo}`}>{TEMPO_LABEL[tr.tempo]}</span>
+                      <span className={`trans-key ${tr.move?.technique ?? ''}`}>{tr.keyText}</span>
+                      <span className="trans-text muted">{tr.tempoText}</span>
+                      {cp && (
+                        <span className="trans-cue small">
+                          {cp.skipped
+                            ? `전환 큐 없음: ${cp.skipped}`
+                            : `앞 곡 ${fmtTime(cp.outSec!)}부터 ${cp.tempo === 'echo' ? '에코 아웃' : cp.tempo === 'ride' ? '8마디 루프' : `${cp.bars}마디 겹침`} → 다음 곡 ${fmtTime(cp.inSec!)}에 넣기`}
+                        </span>
+                      )}
+                    </li>
+                  )}
+                  <li className={`set-row${sl.locked ? ' locked' : ''}`}>
+                    <span className="set-n">{i + 1}</span>
+                    <span className="set-time num muted">{fmtTime(starts[i])}</span>
+                    <KeyChip camelot={t.camelot} />
+                    <div className="set-title">
+                      <b title={t.location}>
+                        {t.title}
+                        {t.mix && t.mix !== 'Original Mix' ? <span className="muted"> ({t.mix})</span> : null}
+                      </b>
+                      <span className="muted small">
+                        {t.artist || '아티스트 없음'}
+                        {t.genre ? ` · ${t.genre}` : ''} · 에너지 {sl.energy.estimated ? '약 ' : ''}E{Math.round(sl.energy.value)}
+                      </span>
+                    </div>
+                    <span className="set-bpm num">
+                      {fmtBpm(t.bpm!)}
+                      <small className="muted">목표 {fmtBpm(sl.target.bpm)}</small>
+                    </span>
+                    <span className="set-energy num" title={sl.energy.estimated ? '장르·BPM으로 추정한 에너지' : '태그된 에너지'}>
+                      <span className="ebar">
+                        <i style={{ width: `${sl.energy.value * 10}%` }} />
+                        <s style={{ left: `${sl.target.energy * 10}%` }} />
+                      </span>
+                      {energyLabel(sl.energy)}
+                    </span>
+                    <span className="set-btns">
+                      <button className={`icon${sl.locked ? ' on' : ''}`} onClick={() => toggleLock(i)} aria-pressed={sl.locked} aria-label={`${t.title} 이 자리에 고정`} title={sl.locked ? '고정 풀기' : '이 자리에 고정(다시 뽑아도 유지)'}>
+                        {sl.locked ? '🔒' : '🔓'}
+                      </button>
+                      <button className={`ghost sm${altFor === i ? ' on' : ''}`} onClick={() => setAltFor(altFor === i ? null : i)}>
+                        바꾸기
+                      </button>
+                      <button className="ghost sm" onClick={() => exclude(i)} title="이번 셋에서 빼고 다시 만들기">
+                        빼기
+                      </button>
+                    </span>
+                  </li>
+                  {altFor === i && result && (
+                    <li className="alts">
+                      <span className="muted small">앞뒤 곡과 잘 맞는 대안</span>
+                      {alternativesFor(tracks, result, i, { bold: s.bold, excluded: s.excluded, poolIds: playlist?.trackIds, families: s.families, energies }).map(
+                        (a) => (
+                          <button key={a.track.id} className="alt" onClick={() => replace(i, a.track)}>
+                            <KeyChip camelot={a.track.camelot} />
+                            <span className="alt-title">
+                              {a.track.title} <span className="muted">· {a.track.artist}</span>
+                            </span>
+                            <span className="num muted small">{fmtBpm(a.track.bpm!)}</span>
+                            <span className="alt-go">이걸로</span>
+                          </button>
+                        ),
+                      )}
+                    </li>
+                  )}
+                </Fragment>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
     </main>
   );
 }
@@ -466,21 +491,11 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
 function Head() {
   return (
     <section className="kw-head">
-      <span className="eyebrow">Set builder</span>
+      <span className="eyebrow">셋 만들기</span>
       <h1>에너지 곡선으로 셋 만들기</h1>
       <p className="muted">
-        길이와 에너지 흐름을 정하면 내 라이브러리에서 키가 맞고 템포가 자연스럽게 이어지는 순서를 찾습니다. 마음에 드는 곡은 고정하고, 나머지는 다시 뽑으세요.
+        길이와 에너지 흐름을 정하면 내 라이브러리에서 키가 맞고 템포가 자연스럽게 이어지는 순서를 찾아요. 마음에 드는 곡은 고정하고, 나머지는 다시 뽑으세요.
       </p>
     </section>
-  );
-}
-
-function Stat({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
-  return (
-    <div className={`stat${warn ? ' warn' : ''}`}>
-      <span className="stat-label">{label}</span>
-      <span className="stat-value">{value}</span>
-      {sub && <span className="stat-sub">{sub}</span>}
-    </div>
   );
 }

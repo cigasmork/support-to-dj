@@ -98,7 +98,7 @@ export function parseSerato(bytes: Uint8Array, opts: ResolvedOptions): ParsedLib
   const { u8, dv } = view(bytes);
   const { recs, truncated } = readRecords(u8, dv, 0, u8.length);
   if (!recs.length || recs[0].tag !== 'vrsn') {
-    throw new LibraryError('unknown_format', 'Serato 데이터베이스 파일이 아닙니다. _Serato_ 폴더의 "database V2" 파일을 넣어 주세요.');
+    throw new LibraryError('unknown_format', 'Serato 데이터베이스 파일이 아니에요. _Serato_ 폴더의 "database V2" 파일을 넣어 주세요.');
   }
   const appVersion = text(u8, recs[0]);
 
@@ -167,12 +167,12 @@ export function parseSerato(bytes: Uint8Array, opts: ResolvedOptions): ParsedLib
   if (!tracks.length) {
     throw new LibraryError(
       'empty',
-      'Serato 파일에서 트랙을 찾지 못했습니다. 음악 폴더 안 _Serato_ 폴더의 "database V2" 파일을 넣어 주세요.',
+      'Serato 파일에서 트랙을 찾지 못했어요. 음악 폴더 안 _Serato_ 폴더의 "database V2" 파일을 넣어 주세요.',
     );
   }
 
-  const warnings = ['Serato 큐 포인트와 재생 횟수는 database V2에 없어서 불러오지 않았습니다.'];
-  if (truncated) warnings.unshift('파일 끝부분이 잘려 있어서 일부 트랙을 읽지 못했을 수 있습니다.');
+  const warnings = ['Serato 큐 포인트와 재생 횟수는 database V2에 없어서 불러오지 않았어요.'];
+  if (truncated) warnings.unshift('파일 끝부분이 잘려 있어서 일부 트랙을 읽지 못했을 수 있어요.');
   return { platform: 'serato', appVersion, tracks, playlists: [], skipped, warnings };
 }
 

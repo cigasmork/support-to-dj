@@ -6,7 +6,7 @@ export class FFT {
   private sin: Float64Array;
 
   constructor(n: number) {
-    if (n < 2 || (n & (n - 1)) !== 0) throw new Error('FFT 크기는 2의 거듭제곱이어야 합니다.');
+    if (n < 2 || (n & (n - 1)) !== 0) throw new Error('FFT 크기는 2의 거듭제곱이어야 해요.');
     this.n = n;
     const bits = Math.log2(n);
     this.rev = new Uint32Array(n);

@@ -65,12 +65,12 @@ export function ReconcilePanel({ dirName, entries, library }: { dirName: string;
 
   return <div className="fw-preview">
     <h3>라이브러리 대조 <span className="muted small">{PLATFORM_LABEL[library.platform]} · {library.tracks.length.toLocaleString()}곡</span></h3>
-    <p className="small muted">파일은 건드리지 않아요. 결과를 DJ 앱에 넣을 파일로 내보냅니다.</p>
+    <p className="small muted">파일은 건드리지 않아요. 결과를 DJ 앱에 넣을 파일로 내보내요.</p>
     <label className="small fw-prefix"><span>이 폴더(<b>{dirName}</b>)의 실제 위치</span>
       <input value={prefixInput ?? guessed ?? ''} onChange={(e) => setPrefixInput(e.target.value)} placeholder="예: C:\Users\이름\Music\ 또는 /Users/이름/Music/" spellCheck={false} />
     </label>
     <p className="small muted">{guessed
-      ? (prefixInput === undefined || prefixInput === guessed ? '라이브러리 경로와 겹치는 부분으로 자동으로 찾았어요. 다르면 고쳐 주세요.' : '직접 입력한 위치로 대조합니다.')
+      ? (prefixInput === undefined || prefixInput === guessed ? '라이브러리 경로와 겹치는 부분으로 자동으로 찾았어요. 다르면 고쳐 주세요.' : '직접 입력한 위치로 대조해요.')
       : '라이브러리 경로 중에 이 폴더의 파일과 겹치는 곳을 찾지 못했어요. 이 폴더가 DJ 앱에서 보이는 위치를 직접 입력해 주세요(드라이브 이름이나 /Volumes/… 포함).'}</p>
 
     {result && <>
@@ -80,7 +80,7 @@ export function ReconcilePanel({ dirName, entries, library }: { dirName: string;
 
       {result.missing.length > 0 && <section className="fw-recon">
         <h4>파일이 없는 곡 {result.missing.length.toLocaleString()}곡</h4>
-        <p className="small muted">폴더 안 "라이브러리에 없는 파일" 중에서 같은 이름·같은 태그·같은 크기인 파일을 후보로 골랐어요. "확실"한 후보가 하나뿐일 때만 미리 골라 둡니다.</p>
+        <p className="small muted">폴더 안 "라이브러리에 없는 파일" 중에서 같은 이름·같은 태그·같은 크기인 파일을 후보로 골랐어요. "확실"한 후보가 하나뿐일 때만 미리 골라 둬요.</p>
         <table className="fw-table">
           <thead><tr><th>곡</th><th>라이브러리 경로</th><th>다시 이을 파일</th></tr></thead>
           <tbody>{result.missing.slice(0, SHOW).map((t) => {
@@ -99,9 +99,9 @@ export function ReconcilePanel({ dirName, entries, library }: { dirName: string;
             </tr>;
           })}</tbody>
         </table>
-        {result.missing.length > SHOW && <p className="small muted">{result.missing.length.toLocaleString()}곡 중 처음 {SHOW}곡만 보여 줍니다. 내보내기는 전체에 적용돼요.</p>}
+        {result.missing.length > SHOW && <p className="small muted">{result.missing.length.toLocaleString()}곡 중 처음 {SHOW}곡만 보여 줘요. 내보내기는 전체에 적용돼요.</p>}
         {relinked.length > 0 ? <div className="fw-confirm">
-          <p className="small"><b>{relinked.length}곡</b>의 경로를 고른 파일로 바꾼 라이브러리 파일이에요. 큐·그리드·태그는 라이브러리에서 읽은 그대로 들어갑니다.</p>
+          <p className="small"><b>{relinked.length}곡</b>의 경로를 고른 파일로 바꾼 라이브러리 파일이에요. 큐·그리드·태그는 라이브러리에서 읽은 그대로 들어가요.</p>
           <ExportButtons platform={library.platform} formats={['rekordbox', 'traktor']} label="새 경로로"
             job={() => ({ baseName: '경로 다시 잇기', playlists: [{ name: '경로 다시 잇기', trackIds: relinked.map((t) => t.id) }], tracks: new Map(relinked.map((t) => [t.id, t])), sourcePlatform: library.platform, folder: 'Crate reader' })} />
           <p className="small muted">같은 이름으로 옮기기만 한 파일은 DJ 앱의 자체 기능(Rekordbox "재배치", Traktor "Relocate")으로도 찾을 수 있어요. 이름까지 바뀐 파일은 이 내보내기를 쓰세요. 실제 앱에서 큐가 함께 옮겨지는지는 아직 직접 확인하지 못했어요.</p>
@@ -109,14 +109,14 @@ export function ReconcilePanel({ dirName, entries, library }: { dirName: string;
         {noCandidate.length > 0 && <details className="small">
           <summary>후보가 없는 곡 {noCandidate.length.toLocaleString()}곡</summary>
           <ul>{noCandidate.slice(0, SHOW).map((t) => <li key={t.id}>{label(t)} <span className="muted">· {t.location}</span></li>)}</ul>
-          <p className="muted">다른 폴더나 드라이브에 있거나 지워진 파일일 수 있어요. Gig check에서도 확인할 수 있어요.</p>
+          <p className="muted">다른 폴더나 드라이브에 있거나 지워진 파일일 수 있어요. 공연 점검에서도 확인할 수 있어요.</p>
         </details>}
       </section>}
 
       {orphansLeft.length > 0 && <section className="fw-recon">
         <h4>라이브러리에 없는 파일 {orphansLeft.length.toLocaleString()}개{used.size > 0 && <span className="muted small"> (다시 이을 파일로 고른 {used.size}개 제외)</span>}</h4>
         <ul className="fw-orphans small">{orphansLeft.slice(0, SHOW).map((e) => <li key={e.path}><span className="fw-path">{e.path}</span>{infos.get(e.path)?.title && <span className="muted"> · {infos.get(e.path)!.artist} - {infos.get(e.path)!.title}</span>}</li>)}</ul>
-        {orphansLeft.length > SHOW && <p className="small muted">{orphansLeft.length.toLocaleString()}개 중 처음 {SHOW}개만 보여 줍니다.</p>}
+        {orphansLeft.length > SHOW && <p className="small muted">{orphansLeft.length.toLocaleString()}개 중 처음 {SHOW}개만 보여 줘요.</p>}
         <ExportButtons platform={library.platform} formats={['m3u8', 'rekordbox', 'traktor']} label="플레이리스트로"
           job={() => {
             const ts = orphansLeft.map((e) => orphanTrack(e, prefix, infos.get(e.path)));

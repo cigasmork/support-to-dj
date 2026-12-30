@@ -60,7 +60,7 @@ export function DupesPanel({ resetKey, dir, entries, library, onApplied }: {
       // 똑같은 파일 묶음만 기본으로 옮기기 선택. "같은 곡" 묶음은 사람이 확인하고 고른다
       setTrash(new Set(g.flatMap((x) => (x.kind === 'exact' ? x.files.filter((f) => f.path !== x.keep).map((f) => f.path) : []))));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '중복을 찾지 못했습니다.');
+      setError(e instanceof Error ? e.message : '중복을 찾지 못했어요.');
     } finally { setProgress(undefined); }
   };
 
@@ -81,15 +81,15 @@ export function DupesPanel({ resetKey, dir, entries, library, onApplied }: {
 
   const apply = async () => {
     setConfirming(false); setReport(undefined);
-    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못해 옮기지 않았습니다.'); return; }
+    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못해 옮기지 않았어요.'); return; }
     setBusy(`옮기는 중… 0/${chosen.length}`);
     try {
       const res = await applyTrash(dir, chosen, { onProgress: (d, t) => setBusy(`옮기는 중… ${d}/${t}`) });
       if (res.journal) await saveJournal(res.journal);
-      setReport({ ok: `${res.done.length}개 파일을 ${TRASH_DIR} 폴더로 옮겼습니다. 아래 "적용 기록"에서 되돌릴 수 있고, 확인이 끝나면 "정리용 폴더 비우기"에서 비울 수 있어요.`, problems: res.failed.map((f) => `${f.path}: ${f.reason}`) });
+      setReport({ ok: `${res.done.length}개 파일을 ${TRASH_DIR} 폴더로 옮겼어요. 아래 "적용 기록"에서 되돌릴 수 있고, 확인이 끝나면 "정리용 폴더 비우기"에서 비울 수 있어요.`, problems: res.failed.map((f) => `${f.path}: ${f.reason}`) });
       await onApplied();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '옮기지 못했습니다.');
+      setError(e instanceof Error ? e.message : '옮기지 못했어요.');
     } finally { setBusy(undefined); }
   };
 
@@ -97,7 +97,7 @@ export function DupesPanel({ resetKey, dir, entries, library, onApplied }: {
 
   return <div className="fw-preview">
     <h3>중복 파일 정리</h3>
-    <p className="small muted">폴더 전체({entries.length.toLocaleString()}곡)에서 찾습니다. 지우지 않고 <b>{TRASH_DIR}</b> 폴더로 옮겨요.</p>
+    <p className="small muted">폴더 전체({entries.length.toLocaleString()}곡)에서 찾아요. 지우지 않고 <b>{TRASH_DIR}</b> 폴더로 옮겨요.</p>
     <div className="fw-actions">
       <button className="btn-acc" onClick={find} disabled={!!progress || !!busy}>{groups ? '다시 찾기' : '중복 찾기'}</button>
       <label className="small"><input type="checkbox" checked={similar} onChange={(e) => setSimilar(e.target.checked)} /> 태그·이름이 같은 곡도 찾기(형식·음질이 다른 파일)</label>
@@ -125,14 +125,14 @@ export function DupesPanel({ resetKey, dir, entries, library, onApplied }: {
             })}
           </div>)}
         </div>
-        {chosenInLibrary.length > 0 && <p className="small warn">옮길 파일 중 {chosenInLibrary.length}개는 불러온 DJ 라이브러리에 등록돼 있어요. 옮기면 DJ 앱에서 "파일 없음"이 되고, 그 곡의 큐·플레이리스트를 잃을 수 있어요. Gig check의 중복 합치기로 큐를 먼저 옮기는 걸 권해요.</p>}
+        {chosenInLibrary.length > 0 && <p className="small warn">옮길 파일 중 {chosenInLibrary.length}개는 불러온 DJ 라이브러리에 등록돼 있어요. 옮기면 DJ 앱에서 "파일 없음"이 되고, 그 곡의 큐·플레이리스트를 잃을 수 있어요. 공연 점검의 중복 합치기로 큐를 먼저 옮기는 걸 권해요.</p>}
         {!library && <p className="small muted">DJ 앱 라이브러리를 불러오면, 등록된 파일을 남기도록 추천하고 옮길 때 경고해 드려요.</p>}
 
         {!confirming ? <div className="fw-actions">
           <button className="btn-acc" onClick={() => setConfirming(true)} disabled={!chosen.length || !!busy}>휴지통 폴더로 옮기기 ({chosen.length}개)</button>
         </div> : <div className="fw-confirm" role="alertdialog" aria-label="옮기기 확인">
-          <p><b>{chosen.length}개</b> 파일({mb(freed)})을 <b>{dir.name}/{TRASH_DIR}</b> 폴더로 옮깁니다. 원래 폴더 구조를 그대로 두고, 지우지는 않아요.</p>
-          <p className="small">되돌리기 기록을 남겨요. 브라우저에 따라 "복사 후 원래 파일 삭제"로 처리돼서 잠깐 그만큼 공간이 더 들 수 있어요. 공간은 휴지통 폴더를 직접 비워야 늘어납니다.</p>
+          <p><b>{chosen.length}개</b> 파일({mb(freed)})을 <b>{dir.name}/{TRASH_DIR}</b> 폴더로 옮겨요. 원래 폴더 구조를 그대로 두고, 지우지는 않아요.</p>
+          <p className="small">되돌리기 기록을 남겨요. 브라우저에 따라 "복사 후 원래 파일 삭제"로 처리돼서 잠깐 그만큼 공간이 더 들 수 있어요. 공간은 휴지통 폴더를 직접 비워야 늘어나요.</p>
           {chosenInLibrary.length > 0 && <p className="small warn">DJ 라이브러리에 있는 {chosenInLibrary.length}개가 포함돼 있어요.</p>}
           <div className="fw-actions">
             <button className="btn-acc" onClick={apply}>옮기기</button>

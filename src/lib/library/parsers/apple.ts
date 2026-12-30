@@ -70,7 +70,7 @@ export function parseApple(root: XmlNode, opts: ResolvedOptions): ParsedLibrary 
   if (!isDict(top) || !isDict(top.Tracks)) {
     throw new LibraryError(
       'empty',
-      'Apple Music 파일에서 트랙을 찾지 못했습니다. 미디어 보관함 › 보관함 내보내기(File › Library › Export Library)로 다시 내보내 주세요.',
+      'Apple Music 파일에서 트랙을 찾지 못했어요. 미디어 보관함 › 보관함 내보내기(File › Library › Export Library)로 다시 내보내 주세요.',
     );
   }
 
@@ -134,7 +134,7 @@ export function parseApple(root: XmlNode, opts: ResolvedOptions): ParsedLibrary 
     if (appleId) byAppleId.set(appleId, id);
   });
 
-  if (!tracks.length) throw new LibraryError('empty', 'Apple Music 파일에서 로컬 음악 트랙을 찾지 못했습니다.');
+  if (!tracks.length) throw new LibraryError('empty', 'Apple Music 파일에서 로컬 음악 트랙을 찾지 못했어요.');
 
   // 플레이리스트: 폴더 계층은 Parent Persistent ID로 따라간다.
   const rawLists = Array.isArray(top.Playlists) ? top.Playlists.filter(isDict) : [];
@@ -178,6 +178,6 @@ export function parseApple(root: XmlNode, opts: ResolvedOptions): ParsedLibrary 
     skipped,
     warnings: tracks.some((t) => t.camelot)
       ? []
-      : ['Apple Music 보관함에는 키 정보가 없습니다. 코멘트에 "8A"처럼 적혀 있으면 키로 인식합니다.'],
+      : ['Apple Music 보관함에는 키 정보가 없어요. 코멘트에 "8A"처럼 적혀 있으면 키로 인식해요.'],
   };
 }

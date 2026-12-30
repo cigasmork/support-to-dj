@@ -32,7 +32,7 @@ scope.onmessage = (e) => {
     return;
   }
   try {
-    if (req.version !== version) throw new Error('라이브러리가 아직 준비되지 않았습니다.');
+    if (req.version !== version) throw new Error('라이브러리가 아직 준비되지 않았어요.');
     const r = buildSet(tracks, { ...req.opts, energies });
     const slots = r.slots.map(({ track, ...rest }) => ({ ...rest, trackId: track.id }));
     scope.postMessage({ type: 'built', id: req.id, result: { ...r, slots } });

@@ -1,9 +1,11 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DropZone } from './components/DropZone';
+import { IntroGuide, useIntroApp } from './components/IntroGuide';
+import { SideNav, type Route } from './components/SideNav';
 import { lazyView, preloadWhenIdle } from './lib/lazy-view';
 import { parseInWorker } from './lib/library/client';
 import { includeShortSaved, saveIncludeShort, type ParsedLibrary } from './lib/library/types';
-import { clearLibrary, loadFixed, loadLibrary, saveFixed, saveLibrary } from './lib/store/db';
+import { clearLibrary, loadFixed, loadLibrary, restoreLibrary, saveFixed, saveLibrary, type SavedLibrary } from './lib/store/db';
 
 type LibState =
   | { status: 'idle' }
@@ -18,8 +20,6 @@ type LibState =
       stored: boolean;
       savedAt?: string;
     };
-
-type Route = 'library' | 'keys' | 'gig' | 'set' | 'crates' | 'match' | 'tidy' | 'audio' | 'convert' | 'folder';
 
 function routeFromHash(): Route {
   if (location.hash.startsWith('#/folder')) return 'folder';
@@ -49,12 +49,23 @@ const VIEWS = [LibraryView, KeyWheelView, GigCheckView, SetBuilderView, CratesVi
 
 type Saved = { names: string[]; count: number } | undefined;
 
+/** 방금 지운 라이브러리. 되돌릴 수 있게 이 탭의 메모리에만 둔다 */
+interface Forgotten {
+  lib: SavedLibrary;
+  fixed: string[];
+  /** 지울 때 그 라이브러리를 보고 있었는지(되돌리면 다시 띄운다) */
+  wasOpen: boolean;
+}
+
 export default function App() {
   const [route, setRoute] = useState<Route>(routeFromHash);
   const [state, setState] = useState<LibState>({ status: 'idle' });
   // 이 브라우저에 저장된 라이브러리(다른 파일을 고르는 동안 다시 열 수 있게)
   const [saved, setSaved] = useState<Saved>();
   const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
+  const [forgotten, setForgotten] = useState<Forgotten>();
+  const [dropHint, setDropHint] = useState(false);
+  const intro = useIntroApp();
   // 첫 화면을 그린 뒤 한가할 때 다른 화면 코드도 미리 받아 둔다(탭을 바꿀 때 기다리지 않게)
   useEffect(() => { preloadWhenIdle(VIEWS); }, []);
 
@@ -77,7 +88,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const on = () => setRoute(routeFromHash());
+    const on = () => {
+      setRoute(routeFromHash());
+      setDropHint(false);
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -92,6 +106,8 @@ export default function App() {
     try {
       const { library, ms } = await parseInWorker(inputs, { minDurationSec: short ? 0 : undefined });
       setFixed(new Set());
+      // 새 라이브러리를 저장하면 지운 라이브러리로 덮어쓰지 않도록 되돌리기를 거둔다
+      if (persist) setForgotten(undefined);
       const stored = persist && (await saveLibrary({ library, names, ms }));
       if (stored) setSaved({ names, count: library.tracks.length });
       setState({ status: 'done', library, names, ms, stored });
@@ -141,13 +157,18 @@ export default function App() {
     if (location.hash === '#sample') onSample();
   }, [onSample]);
 
-  // 라이브러리 화면에서는 어디에 떨어뜨려도 받는다(변환 화면은 자기 처리기가 있다).
+  // 어느 화면에서든 떨어뜨린 파일을 브라우저가 열어 버리지 않게 막는다. 라이브러리 화면은 그 파일을 읽고,
+  // 변환·오디오 화면은 자기 처리기가 받고, 나머지는 어디에 놓아야 하는지 알려 준다.
   useEffect(() => {
-    if (route !== 'library') return;
-    const over = (e: DragEvent) => e.preventDefault();
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+    const over = (e: DragEvent) => {
+      if (hasFiles(e)) e.preventDefault();
+    };
     const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
       e.preventDefault();
-      onFiles([...(e.dataTransfer?.files ?? [])]);
+      if (route === 'library') onFiles([...(e.dataTransfer?.files ?? [])]);
+      else if (route !== 'convert' && route !== 'audio') setDropHint(true);
     };
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
@@ -167,11 +188,26 @@ export default function App() {
   }, []);
 
   const forget = useCallback(async () => {
+    const lib = await loadLibrary();
+    const marks = await loadFixed();
     await clearLibrary();
+    setForgotten(lib && { lib, fixed: marks, wasOpen: state.status === 'done' });
     setSaved(undefined);
     setFixed(new Set());
     setState({ status: 'idle' });
-  }, []);
+  }, [state.status]);
+
+  const undoForget = useCallback(async () => {
+    if (!forgotten) return;
+    const { lib, fixed: marks, wasOpen } = forgotten;
+    setForgotten(undefined);
+    const stored = await restoreLibrary(lib, marks);
+    if (stored) setSaved({ names: lib.names, count: lib.library.tracks.length });
+    // 저장이 막혔으면 화면에라도 되살린다
+    if (!wasOpen && stored) return;
+    setFixed(new Set(marks));
+    setState({ status: 'done', library: lib.library, names: lib.names, ms: lib.ms, stored, savedAt: stored ? lib.savedAt : undefined });
+  }, [forgotten]);
 
   // 저장된 라이브러리를 보고 있을 때만 "고쳤음" 표시를 저장한다(예시 라이브러리는 화면에서만)
   const storedRef = useRef(false);
@@ -187,55 +223,19 @@ export default function App() {
   const toggleFixed = useCallback((k: string) => updateFixed((s) => (s.has(k) ? s.delete(k) : s.add(k))), [updateFixed]);
   const clearFixed = useCallback((keys: string[]) => updateFixed((s) => keys.forEach((k) => s.delete(k))), [updateFixed]);
 
-  // 좁은 화면에서는 탭 줄이 옆으로 스크롤되므로 현재 탭이 보이게 한다
-  useEffect(() => {
-    const el = document.querySelector<HTMLElement>('.tabs a.on');
-    const bar = el?.parentElement;
-    if (el && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = el.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2;
+  // 화면을 옮기면 맨 위부터 보여 준다(새로 고침 때는 브라우저가 기억한 위치를 그대로 둔다)
+  const shownRoute = useRef(route);
+  useLayoutEffect(() => {
+    if (shownRoute.current === route) return;
+    shownRoute.current = route;
+    window.scrollTo(0, 0);
   }, [route]);
 
   return (
     <div className="app">
-      <header className="top">
-        <a className="brand" href="#/library">
-          <span className="brand-dot" aria-hidden />
-          crate reader
-        </a>
-        <nav className="tabs">
-          <a href="#/library" className={route === 'library' ? 'on' : ''}>
-            라이브러리{library ? ` · ${library.tracks.length.toLocaleString()}곡` : ''}
-          </a>
-          <a href="#/keys" className={route === 'keys' ? 'on' : ''}>
-            Key wheel
-          </a>
-          <a href="#/gig" className={route === 'gig' ? 'on' : ''}>
-            Gig check
-          </a>
-          <a href="#/set" className={route === 'set' ? 'on' : ''}>
-            Set builder
-          </a>
-          <a href="#/crates" className={route === 'crates' ? 'on' : ''}>
-            크레이트
-          </a>
-          <a href="#/match" className={route === 'match' ? 'on' : ''}>
-            목록 매칭
-          </a>
-          <a href="#/tidy" className={route === 'tidy' ? 'on' : ''}>
-            태그 정리
-          </a>
-          <a href="#/audio" className={route === 'audio' ? 'on' : ''}>
-            오디오 분석
-          </a>
-          <a href="#/folder" className={route === 'folder' ? 'on' : ''}>
-            폴더 살펴보기
-          </a>
-          <a href="#/convert" className={route === 'convert' ? 'on' : ''}>
-            WAV → FLAC
-          </a>
-        </nav>
-        <span className="top-note" title="파일은 이 브라우저 안에서만 처리합니다. 서버로 보내지 않아요.">업로드 없음 · 브라우저에서만 처리</span>
-      </header>
+      <SideNav route={route} trackCount={library?.tracks.length} />
 
+      <div className="page">
       <Suspense fallback={<main className="intro"><p className="muted" role="status">화면을 불러오는 중…</p></main>}>
       {route === 'folder' ? (
         <FolderView library={library} />
@@ -272,15 +272,8 @@ export default function App() {
         <main className="intro">
           <h1>DJ 라이브러리를 넣어 보세요</h1>
           <p className="lede">
-            Rekordbox · Traktor · VirtualDJ · Serato · Apple Music 라이브러리 파일에서 BPM, 키, 큐 포인트, 플레이리스트를 한 번에 읽습니다.
+            Rekordbox · Traktor · VirtualDJ · Serato · Apple Music 라이브러리 파일에서 BPM, 키, 큐 포인트, 플레이리스트를 한 번에 읽어요.
           </p>
-          <DropZone onFiles={onFiles} busy={state.status === 'parsing'} />
-          {state.status === 'parsing' && <p className="status">읽는 중… {state.names.join(', ')}</p>}
-          {state.status === 'error' && (
-            <p className="status error" role="alert">
-              {state.message}
-            </p>
-          )}
           {saved && state.status !== 'parsing' && (
             <div className="saved-row">
               <button className="ghost" onClick={reopenSaved}>
@@ -291,36 +284,47 @@ export default function App() {
               </button>
             </div>
           )}
+          <IntroGuide app={intro.app} onPick={intro.pick} />
+          <DropZone onFiles={onFiles} busy={state.status === 'parsing'} files={intro.file} />
+          {state.status === 'parsing' && <p className="status">읽는 중… {state.names.join(', ')}</p>}
+          {state.status === 'error' && (
+            <p className="status error" role="alert">
+              {state.message}
+            </p>
+          )}
           <button className="ghost" onClick={onSample} disabled={state.status === 'parsing'}>
             파일이 없으면 예시 라이브러리로 보기 →
           </button>
-          <ExportGuide />
         </main>
       )}
       </Suspense>
-    </div>
-  );
-}
+      <footer className="foot">업로드 없음 · 파일은 이 브라우저 안에서만 처리해요.</footer>
+      </div>
 
-function ExportGuide() {
-  const rows: [string, string][] = [
-    ['Rekordbox', 'File › Export Collection in xml format → 저장한 .xml 파일'],
-    ['Traktor', 'Track Collection 우클릭 › Export the Collection → collection.nml'],
-    ['VirtualDJ', '문서/VirtualDJ 폴더의 database.xml'],
-    ['Serato', '음악/_Serato_ 폴더의 "database V2" (크레이트 Subcrates/*.crate 를 같이 넣으면 플레이리스트도 읽음)'],
-    ['Apple Music', '파일 › 보관함 › 보관함 내보내기 → Library.xml'],
-  ];
-  return (
-    <section className="guide">
-      <h2>라이브러리 파일 꺼내는 법</h2>
-      <dl>
-        {rows.map(([app, how]) => (
-          <div key={app}>
-            <dt>{app}</dt>
-            <dd>{how}</dd>
+      <div className="toasts" role="status">
+        {forgotten && (
+          <div className="toast">
+            <span>저장된 라이브러리 {forgotten.lib.library.tracks.length.toLocaleString()}곡을 지웠어요.</span>
+            <button className="link" onClick={undoForget}>
+              되돌리기
+            </button>
+            <button className="toast-x" onClick={() => setForgotten(undefined)} aria-label="알림 닫기">
+              ✕
+            </button>
           </div>
-        ))}
-      </dl>
-    </section>
+        )}
+        {dropHint && (
+          <div className="toast">
+            <span>
+              이 화면은 끌어다 놓은 파일을 받지 않아요. 라이브러리 파일은 <a className="link" href="#/library">라이브러리 화면</a>에, 음원은{' '}
+              <a className="link" href="#/audio">오디오 분석</a>에 놓아 주세요.
+            </span>
+            <button className="toast-x" onClick={() => setDropHint(false)} aria-label="알림 닫기">
+              ✕
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

@@ -44,7 +44,7 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
   const scan = async (d: DirHandleLike) => {
     setError(''); setScanning({ files: 0, folders: 0 });
     try { setEntries(await scanFolder(d, setScanning)); }
-    catch (e) { setError(e instanceof Error ? e.message : '폴더를 읽지 못했습니다.'); }
+    catch (e) { setError(e instanceof Error ? e.message : '폴더를 읽지 못했어요.'); }
     finally { setScanning(undefined); }
   };
   // 폴더 살펴보기 화면에서 연 폴더를 같이 쓴다
@@ -59,7 +59,7 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
   }, []);
   const useRemembered = async () => {
     if (!dir) return;
-    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못했습니다.'); return; }
+    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못했어요.'); return; }
     setAccess('granted'); await scan(dir);
   };
   const open = async () => {
@@ -67,10 +67,10 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
     try {
       const d = await pickFolder();
       if (!d) return;
-      if (!(await ensurePermission(d, 'readwrite'))) { setError('쓰기 권한을 받지 못했습니다.'); return; }
+      if (!(await ensurePermission(d, 'readwrite'))) { setError('쓰기 권한을 받지 못했어요.'); return; }
       setDir(d); setAccess('granted'); setPrefixInput(undefined); setReport(undefined);
       await rememberFolder(d); await scan(d);
-    } catch (e) { setError(e instanceof Error ? e.message : '폴더를 열지 못했습니다.'); }
+    } catch (e) { setError(e instanceof Error ? e.message : '폴더를 열지 못했어요.'); }
   };
 
   const guessed = useMemo(() => (entries ? guessPrefix(tracks, entries) : undefined), [tracks, entries]);
@@ -113,7 +113,7 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
   const apply = async () => {
     if (!dir) return;
     setConfirming(false); setReport(undefined); setError('');
-    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못해 적용하지 않았습니다.'); return; }
+    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못해 적용하지 않았어요.'); return; }
     const entryOf = new Map((entries ?? []).map((e) => [e.path, e]));
     const work = ready.flatMap((r) => {
       const entry = entryOf.get(r.change.path);
@@ -124,25 +124,25 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
       const res = await applyTagChanges(dir, work, { backup, onProgress: (d, t) => setBusy(`쓰는 중… ${d}/${t}`) });
       const saved = res.journal ? await saveJournal(res.journal) : false;
       setReport({
-        ok: `${res.done.length}곡의 음악 파일 태그를 고쳤습니다.${res.journal ? ` 원본은 ${dir.name}/${BACKUP_DIR}/${res.journal.id} 폴더에 백업했어요.` : ' 백업 없이 썼습니다.'}`,
+        ok: `${res.done.length}곡의 음악 파일 태그를 고쳤어요.${res.journal ? ` 원본은 ${dir.name}/${BACKUP_DIR}/${res.journal.id} 폴더에 백업했어요.` : ' 백업 없이 썼어요.'}`,
         problems: res.failed.map((f) => `${f.path}: ${f.reason}`),
         journal: saved ? res.journal : undefined,
       });
       await scan(dir);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '적용하지 못했습니다.');
+      setError(e instanceof Error ? e.message : '적용하지 못했어요.');
     } finally { setBusy(undefined); }
   };
   const undo = async (j: Journal) => {
-    if (!(await ensurePermission(j.root, 'readwrite'))) { setError('권한을 받지 못해 되돌리지 않았습니다.'); return; }
+    if (!(await ensurePermission(j.root, 'readwrite'))) { setError('권한을 받지 못해 되돌리지 않았어요.'); return; }
     setBusy('되돌리는 중…');
     try {
       const res = await undoJournal(j);
       await updateJournal(j, j.items.filter((it) => res.skipped.some((s) => s.path === it.path)));
-      setReport({ ok: `${res.restored.length}곡을 쓰기 전으로 되돌렸습니다.`, problems: res.skipped.map((s) => `${s.path}: ${s.reason}`) });
+      setReport({ ok: `${res.restored.length}곡을 쓰기 전으로 되돌렸어요.`, problems: res.skipped.map((s) => `${s.path}: ${s.reason}`) });
       if (dir) await scan(dir);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '되돌리지 못했습니다.');
+      setError(e instanceof Error ? e.message : '되돌리지 못했어요.');
     } finally { setBusy(undefined); }
   };
 
@@ -151,7 +151,7 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
       <h3>고른 변경을 음악 파일에 쓰기</h3>
       <button className="ghost sm" onClick={onClose}>닫기</button>
     </div>
-    <p className="small muted">음악 파일의 태그(제목·아티스트·앨범·장르·레이블·리믹서·코멘트)를 직접 고칩니다. 업로드하지 않고, 브라우저가 고른 폴더 안의 파일에 씁니다. MP3·FLAC·WAV·AIFF만 됩니다.</p>
+    <p className="small muted">음악 파일의 태그(제목·아티스트·앨범·장르·레이블·리믹서·코멘트)를 직접 고쳐요. 업로드하지 않고, 브라우저가 고른 폴더 안의 파일에 써요. MP3·FLAC·WAV·AIFF만 돼요.</p>
 
     <div className="fw-actions">
       {dir && access === 'remembered' && <button className="btn-acc" onClick={useRemembered}>"{dir.name}" 폴더 쓰기</button>}
@@ -175,11 +175,11 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
         </p>}
       {plan.unmatched.length > 0 && <details className="small">
         <summary>파일을 못 찾은 곡 보기</summary>
-        <p className="muted">이 폴더 밖에 있거나, 옮겨졌거나, 이름이 바뀐 파일이에요. 폴더 살펴보기의 "라이브러리 대조"에서 찾을 수 있어요.</p>
+        <p className="muted">이 폴더 밖에 있거나, 옮겨졌거나, 이름이 바뀐 파일이에요. "폴더" 화면의 "라이브러리 대조"에서 찾을 수 있어요.</p>
         <ul>{plan.unmatched.slice(0, 50).map((t) => <li key={t.id}>{label(t)} <span className="muted">{t.location}</span></li>)}</ul>
         {plan.unmatched.length > 50 && <p className="muted">외 {plan.unmatched.length - 50}곡</p>}
       </details>}
-      {keptMix > 0 && <p className="small muted">파일에는 "믹스" 칸이 없어서, {keptMix}곡은 제목의 믹스 이름(예: "(Extended Mix)")을 떼지 않고 나머지 정리만 씁니다.</p>}
+      {keptMix > 0 && <p className="small muted">파일에는 "믹스" 칸이 없어서, {keptMix}곡은 제목의 믹스 이름(예: "(Extended Mix)")을 떼지 않고 나머지 정리만 써요.</p>}
       {reading && <p className="small" role="status">파일 태그 읽는 중… {reading.done.toLocaleString()}/{reading.total.toLocaleString()}</p>}
 
       {plan.edits.length > 0 && !reading && <>
@@ -212,16 +212,16 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
             ];
           })}</tbody>
         </table>}
-        {all.length > SHOW && <p className="small muted">{all.length.toLocaleString()}곡 중 처음 {SHOW}곡만 보여 줍니다. 적용은 전체에 됩니다.</p>}
+        {all.length > SHOW && <p className="small muted">{all.length.toLocaleString()}곡 중 처음 {SHOW}곡만 보여 줘요. 적용은 전체에 돼요.</p>}
 
         {!confirming ? <div className="fw-actions">
           <button className="btn-acc" onClick={() => setConfirming(true)} disabled={!ready.length || !!busy}>음악 파일에 쓰기 ({ready.length}곡)</button>
           <label className="small"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /> 쓰기 전에 원본 백업(되돌리기 가능)</label>
         </div> : <div className="fw-confirm" role="alertdialog" aria-label="쓰기 확인">
-          <p><b>{ready.length}곡</b>의 음악 파일 태그를 고칩니다. 위 표의 칸만 바꾸고, 오디오·키·BPM·커버와 다른 태그는 그대로 둡니다.</p>
+          <p><b>{ready.length}곡</b>의 음악 파일 태그를 고쳐요. 위 표의 칸만 바꾸고, 오디오·키·BPM·커버와 다른 태그는 그대로 둬요.</p>
           <p className="small">{backup
-            ? <>원본은 먼저 <b>{dir?.name}/{BACKUP_DIR}</b> 폴더에 복사해 둡니다(곡 크기만큼 공간이 더 듭니다).</>
-            : <span className="warn">백업 없이 씁니다. 되돌릴 수 없어요.</span>}</p>
+            ? <>원본은 먼저 <b>{dir?.name}/{BACKUP_DIR}</b> 폴더에 복사해 둬요(곡 크기만큼 공간이 더 들어요).</>
+            : <span className="warn">백업 없이 써요. 되돌릴 수 없어요.</span>}</p>
           <p className="small muted">DJ 앱에 등록된 곡은 앱에서 태그를 다시 읽어야 바뀐 값이 보여요(Rekordbox "태그 정보 다시 불러오기", Traktor "Read Tags From File").</p>
           <div className="fw-actions">
             <button className="btn-acc" onClick={apply}>쓰기</button>
@@ -237,7 +237,7 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
       {report.problems.length > 0 && <ul className="small warn">{report.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
       {report.journal && <div className="fw-actions">
         <button className="ghost sm" onClick={() => undo(report.journal!)} disabled={!!busy}>방금 쓴 것 되돌리기</button>
-        <span className="small muted">나중에는 <a href="#/folder">폴더 살펴보기</a>의 "적용 기록"에서 되돌릴 수 있어요.</span>
+        <span className="small muted">나중에는 <a href="#/folder">폴더 화면</a>의 "적용 기록"에서 되돌릴 수 있어요.</span>
       </div>}
     </div>}
   </section>;

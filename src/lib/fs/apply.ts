@@ -48,7 +48,7 @@ async function dirAt(root: DirHandleLike, dirs: string[], create: boolean): Prom
 }
 
 async function writeFile(h: FileHandleLike, data: Uint8Array | Blob): Promise<void> {
-  if (!h.createWritable) throw new Error('이 브라우저에서는 파일에 쓸 수 없습니다.');
+  if (!h.createWritable) throw new Error('이 브라우저에서는 파일에 쓸 수 없어요.');
   const w = await h.createWritable();
   try {
     await w.write(data as BlobPart);
@@ -88,19 +88,19 @@ export async function applyTagChanges(
     opts.onProgress?.(n++, changes.length);
     try {
       const file = await entry.handle.getFile();
-      if (file.size !== entry.size || file.lastModified !== entry.lastModified) throw new Error('폴더를 훑은 뒤에 파일이 바뀌었습니다. 다시 훑어 주세요.');
+      if (file.size !== entry.size || file.lastModified !== entry.lastModified) throw new Error('폴더를 훑은 뒤에 파일이 바뀌었어요. 다시 훑어 주세요.');
       const original = new Uint8Array(await file.arrayBuffer());
       const next = writeAnalysisTags(original, entry.name, after);
       const backup = `${BACKUP_DIR}/${id}/${entry.path}`;
       if (opts.backup) {
         await writeAt(root, backup, original);
         const copy = await (await dirAt(root, splitPath(backup).dirs, false)).getFileHandle(entry.name);
-        if ((await copy.getFile()).size !== original.length) throw new Error('백업을 확인하지 못해 원본을 건드리지 않았습니다.');
+        if ((await copy.getFile()).size !== original.length) throw new Error('백업을 확인하지 못해 원본을 건드리지 않았어요.');
       }
       await writeFile(entry.handle, next);
       const written = await entry.handle.getFile();
       const check = readAllTags(new Uint8Array(await written.arrayBuffer()), entry.name);
-      if (written.size !== next.length || !tagsMatch(check, after)) throw new Error('쓴 뒤 다시 읽은 값이 다릅니다. 백업에서 되돌려 주세요.');
+      if (written.size !== next.length || !tagsMatch(check, after)) throw new Error('쓴 뒤 다시 읽은 값이 달라요. 백업에서 되돌려 주세요.');
       if (opts.backup) items.push({ path: entry.path, backup, size: written.size, lastModified: written.lastModified });
       result.done.push({ path: entry.path, tags: check });
     } catch (e) {
@@ -130,7 +130,7 @@ export async function undoJournal(j: Journal): Promise<UndoResult> {
       const { dirs, name } = splitPath(it.path);
       const target = await (await dirAt(j.root, dirs, false)).getFileHandle(name);
       const now = await target.getFile();
-      if (now.size !== it.size || now.lastModified !== it.lastModified) { out.skipped.push({ path: it.path, reason: '적용한 뒤에 다른 프로그램이 파일을 바꿨습니다. 백업 폴더에서 직접 확인해 주세요.' }); continue; }
+      if (now.size !== it.size || now.lastModified !== it.lastModified) { out.skipped.push({ path: it.path, reason: '적용한 뒤에 다른 프로그램이 파일을 바꿨어요. 백업 폴더에서 직접 확인해 주세요.' }); continue; }
       if (it.kind === 'rename') {
         const back = splitPath(it.from).name;
         const dir = await dirAt(j.root, dirs, false);
@@ -141,7 +141,7 @@ export async function undoJournal(j: Journal): Promise<UndoResult> {
       if (it.kind === 'trash') {
         const to = splitPath(it.from);
         const dest = await dirAt(j.root, to.dirs, true);
-        if (await exists(dest, to.name)) throw new Error('원래 자리에 같은 이름의 파일이 생겨서 되돌리지 않았습니다.');
+        if (await exists(dest, to.name)) throw new Error('원래 자리에 같은 이름의 파일이 생겨서 되돌리지 않았어요.');
         await moveAcross(await dirAt(j.root, dirs, false), target, name, dest, to.name);
         out.restored.push(it.from);
         continue;
@@ -150,7 +150,7 @@ export async function undoJournal(j: Journal): Promise<UndoResult> {
       const backupDir = await dirAt(j.root, b.dirs, false);
       const data = new Uint8Array(await (await (await backupDir.getFileHandle(b.name)).getFile()).arrayBuffer());
       await writeFile(target, data);
-      if ((await target.getFile()).size !== data.length) throw new Error('되돌린 파일 크기가 백업과 다릅니다.');
+      if ((await target.getFile()).size !== data.length) throw new Error('되돌린 파일 크기가 백업과 달라요.');
       await backupDir.removeEntry?.(b.name); // 되돌린 곡의 백업은 더 필요 없다
       out.restored.push(it.path);
     } catch (e) {
@@ -219,16 +219,16 @@ async function moveOnce(dir: DirHandleLike, h: FileHandleLike, from: string, to:
       return await dir.getFileHandle(to);
     } catch { /* 이 브라우저가 내 컴퓨터 폴더에서 move()를 못 하면 복사로 */ }
   }
-  if (!dir.removeEntry) throw new Error('이 브라우저에서는 파일 이름을 바꿀 수 없습니다.');
+  if (!dir.removeEntry) throw new Error('이 브라우저에서는 파일 이름을 바꿀 수 없어요.');
   const src = await h.getFile();
   const target = await dir.getFileHandle(to, { create: true });
   try {
     await writeFile(target, src);
-    if ((await target.getFile()).size !== src.size) throw new Error('복사한 파일 크기가 원본과 다릅니다.');
+    if ((await target.getFile()).size !== src.size) throw new Error('복사한 파일 크기가 원본과 달라요.');
     await dir.removeEntry(from);
   } catch (e) {
     await dir.removeEntry(to).catch(() => undefined); // 반쯤 된 사본을 남기지 않는다
-    throw new Error(`이름을 바꾸지 못했습니다(다른 프로그램에서 열려 있을 수 있어요): ${e instanceof Error ? e.message : e}`);
+    throw new Error(`이름을 바꾸지 못했어요(다른 프로그램에서 열려 있을 수 있어요): ${e instanceof Error ? e.message : e}`);
   }
   return target;
 }
@@ -239,7 +239,7 @@ async function moveOnce(dir: DirHandleLike, h: FileHandleLike, from: string, to:
  */
 async function renameIn(dir: DirHandleLike, h: FileHandleLike, from: string, to: string): Promise<FileHandleLike> {
   const caseOnly = from !== to && from.toLowerCase() === to.toLowerCase();
-  if (!caseOnly && (await exists(dir, to))) throw new Error(`같은 폴더에 "${to}" 파일이 이미 있습니다.`);
+  if (!caseOnly && (await exists(dir, to))) throw new Error(`같은 폴더에 "${to}" 파일이 이미 있어요.`);
   if (!caseOnly) return moveOnce(dir, h, from, to);
   const tmp = `.crate-reader-tmp-${Date.now()}-${to}`;
   const mid = await moveOnce(dir, h, from, tmp);
@@ -266,7 +266,7 @@ export async function applyRenames(
     opts.onProgress?.(n++, changes.length);
     try {
       const file = await entry.handle.getFile();
-      if (file.size !== entry.size || file.lastModified !== entry.lastModified) throw new Error('폴더를 훑은 뒤에 파일이 바뀌었습니다. 다시 훑어 주세요.');
+      if (file.size !== entry.size || file.lastModified !== entry.lastModified) throw new Error('폴더를 훑은 뒤에 파일이 바뀌었어요. 다시 훑어 주세요.');
       const moved = await renameIn(entry.parent, entry.handle, entry.name, to);
       const after = await moved.getFile();
       const path = entry.path.slice(0, entry.path.length - entry.name.length) + to;
@@ -291,16 +291,16 @@ async function moveAcross(fromDir: DirHandleLike, h: FileHandleLike, name: strin
       return await toDir.getFileHandle(toName);
     } catch { /* 이 브라우저가 내 컴퓨터 폴더에서 move()를 못 하면 복사로 */ }
   }
-  if (!fromDir.removeEntry || !toDir.removeEntry) throw new Error('이 브라우저에서는 파일을 옮길 수 없습니다.');
+  if (!fromDir.removeEntry || !toDir.removeEntry) throw new Error('이 브라우저에서는 파일을 옮길 수 없어요.');
   const src = await h.getFile();
   const target = await toDir.getFileHandle(toName, { create: true });
   try {
     await writeFile(target, src);
-    if ((await target.getFile()).size !== src.size) throw new Error('복사한 파일 크기가 원본과 다릅니다.');
+    if ((await target.getFile()).size !== src.size) throw new Error('복사한 파일 크기가 원본과 달라요.');
     await fromDir.removeEntry(name);
   } catch (e) {
     await toDir.removeEntry(toName).catch(() => undefined);
-    throw new Error(`옮기지 못했습니다(다른 프로그램에서 열려 있을 수 있어요): ${e instanceof Error ? e.message : e}`);
+    throw new Error(`옮기지 못했어요(다른 프로그램에서 열려 있을 수 있어요): ${e instanceof Error ? e.message : e}`);
   }
   return target;
 }
@@ -311,7 +311,7 @@ async function freeName(dir: DirHandleLike, name: string): Promise<string> {
   const dot = name.lastIndexOf('.');
   const base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
   for (let i = 2; i < 1000; i++) { const n = `${base} (${i})${ext}`; if (!(await exists(dir, n))) return n; }
-  throw new Error('휴지통에 같은 이름이 너무 많습니다.');
+  throw new Error('휴지통에 같은 이름이 너무 많아요.');
 }
 
 export interface TrashResult {
@@ -334,7 +334,7 @@ export async function applyTrash(
     opts.onProgress?.(n++, entries.length);
     try {
       const file = await entry.handle.getFile();
-      if (file.size !== entry.size || file.lastModified !== entry.lastModified) throw new Error('폴더를 훑은 뒤에 파일이 바뀌었습니다. 다시 훑어 주세요.');
+      if (file.size !== entry.size || file.lastModified !== entry.lastModified) throw new Error('폴더를 훑은 뒤에 파일이 바뀌었어요. 다시 훑어 주세요.');
       const { dirs } = splitPath(entry.path);
       const dest = await dirAt(root, [TRASH_DIR, ...dirs], true);
       const toName = await freeName(dest, entry.name);

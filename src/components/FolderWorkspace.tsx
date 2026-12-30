@@ -84,7 +84,7 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
     try {
       setEntries(await scanFolder(d, setProgress));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '폴더를 읽지 못했습니다.');
+      setError(e instanceof Error ? e.message : '폴더를 읽지 못했어요.');
     } finally {
       setProgress(undefined);
     }
@@ -94,13 +94,13 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
     try {
       const d = await pickFolder();
       if (!d) return;
-      if (!(await ensurePermission(d, 'readwrite'))) { setError('쓰기 권한을 받지 못했습니다. 미리보기만 하려면 아래 "폴더 선택"을 쓰세요.'); return; }
+      if (!(await ensurePermission(d, 'readwrite'))) { setError('쓰기 권한을 받지 못했어요. 목록만 보려면 아래 "목록만 보기"를 쓰세요.'); return; }
       setDir(d); setAccess('granted'); await rememberFolder(d); await scan(d);
-    } catch (e) { setError(e instanceof Error ? e.message : '폴더를 열지 못했습니다.'); }
+    } catch (e) { setError(e instanceof Error ? e.message : '폴더를 열지 못했어요.'); }
   };
   const reopen = async () => {
     if (!dir) return;
-    if (!(await ensurePermission(dir, 'readwrite'))) { setError('권한을 받지 못했습니다. 폴더를 다시 골라 주세요.'); return; }
+    if (!(await ensurePermission(dir, 'readwrite'))) { setError('권한을 받지 못했어요. 폴더를 다시 골라 주세요.'); return; }
     setAccess('granted'); await scan(dir);
   };
   const forget = async () => {
@@ -198,7 +198,7 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
   const apply = async () => {
     if (!dir) return;
     setConfirming(false); setReport(undefined);
-    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못해 적용하지 않았습니다.'); return; }
+    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못해 적용하지 않았어요.'); return; }
     const byPath = new Map(analyzed.map((a) => [a.entry.path, a]));
     const work = chosenPaths.map((p) => byPath.get(p)!).filter(Boolean);
     setBusy(`쓰는 중… 0/${work.length}`);
@@ -206,28 +206,28 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
       const res = await applyTagChanges(dir, work, { backup, onProgress: (d, t) => setBusy(`쓰는 중… ${d}/${t}`) });
       if (res.journal) await saveJournal(res.journal);
       setReport({
-        ok: `${res.done.length}곡에 썼습니다.${res.journal ? ` 원본은 ${BACKUP_DIR}/${res.journal.id} 폴더에 백업했습니다.` : ' 백업 없이 썼습니다.'}`,
+        ok: `${res.done.length}곡에 썼어요.${res.journal ? ` 원본은 ${BACKUP_DIR}/${res.journal.id} 폴더에 백업했어요.` : ' 백업 없이 썼어요.'}`,
         problems: res.failed.map((f) => `${f.path}: ${f.reason}`),
       });
       await refreshJournals();
       await scan(dir);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '적용하지 못했습니다.');
+      setError(e instanceof Error ? e.message : '적용하지 못했어요.');
     } finally { setBusy(undefined); }
   };
   const undo = async (j: Journal) => {
     setReport(undefined);
-    if (!(await ensurePermission(j.root, 'readwrite'))) { setError('권한을 받지 못해 되돌리지 않았습니다.'); return; }
+    if (!(await ensurePermission(j.root, 'readwrite'))) { setError('권한을 받지 못해 되돌리지 않았어요.'); return; }
     setBusy('되돌리는 중…');
     try {
       const res = await undoJournal(j);
       setUndoCount((n) => n + 1);
       await updateJournal(j, j.items.filter((it) => res.skipped.some((s) => s.path === it.path)));
-      setReport({ ok: `${res.restored.length}곡을 적용 전으로 되돌렸습니다.`, problems: res.skipped.map((s) => `${s.path}: ${s.reason}`) });
+      setReport({ ok: `${res.restored.length}곡을 적용 전으로 되돌렸어요.`, problems: res.skipped.map((s) => `${s.path}: ${s.reason}`) });
       await refreshJournals();
       if (dir) await scan(dir);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '되돌리지 못했습니다.');
+      setError(e instanceof Error ? e.message : '되돌리지 못했어요.');
     } finally { setBusy(undefined); }
   };
   const waiting = analyzed.length - reviewed.length;
@@ -236,11 +236,11 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
     <div className="fw-head">
       <div>
         <h2>폴더에 직접 고치기 <span className="muted small">Chrome·Edge</span></h2>
-        <p className="small muted">폴더를 쓰기 권한으로 엽니다. 파일은 이 컴퓨터 밖으로 나가지 않고, 바꿀 내용을 아래 미리보기에서 확인하기 전에는 아무것도 쓰지 않습니다.</p>
+        <p className="small muted">폴더를 쓰기 권한으로 열어요. 파일은 이 컴퓨터 밖으로 나가지 않고, 바꿀 내용을 아래 미리보기에서 확인하기 전에는 아무것도 쓰지 않아요.</p>
       </div>
       <div className="fw-actions">
         {access === 'remembered' && dir && <button className="btn-acc" onClick={reopen}>“{dir.name}” 다시 열기</button>}
-        <button className={access === 'remembered' ? 'ghost' : 'btn-acc'} onClick={open} disabled={!!progress}>{dir ? '다른 폴더 열기' : '폴더 열기'}</button>
+        <button className={access === 'remembered' ? 'ghost' : 'btn-acc'} onClick={open} disabled={!!progress}>{dir ? '다른 폴더 열기' : '폴더 열어서 고치기'}</button>
         {access === 'granted' && dir && <button className="ghost sm" onClick={() => scan(dir)} disabled={!!progress}>다시 훑기</button>}
         {dir && <button className="ghost sm" onClick={forget}>폴더 잊기</button>}
       </div>
@@ -249,7 +249,7 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
       <b>{dir.name}</b> · 쓰기 허용됨
       {progress ? ` · 훑는 중… 폴더 ${progress.folders.toLocaleString()}개, 음원 ${progress.files.toLocaleString()}개` : ` · 음원 ${entries.length.toLocaleString()}개`}
     </p>}
-    {access === 'remembered' && <p className="small muted">지난번에 연 폴더를 기억하고 있어요. 브라우저가 권한을 다시 물어봅니다.</p>}
+    {access === 'remembered' && <p className="small muted">지난번에 연 폴더를 기억하고 있어요. 브라우저가 권한을 다시 물어봐요.</p>}
     {error && <p className="small warn" role="alert">{error}</p>}
 
     {entries.length > 0 && !progress && <>
@@ -265,7 +265,7 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
           <span>{e.path}</span><span className="muted small">{(e.size / 1048576).toFixed(1)} MB</span>
         </label>)}
       </div>
-      {visible.length > 500 && <p className="small muted">검색 결과 {visible.length.toLocaleString()}곡 중 처음 500곡만 보여 줍니다. 전체 선택은 모든 검색 결과에 적용됩니다.</p>}
+      {visible.length > 500 && <p className="small muted">검색 결과 {visible.length.toLocaleString()}곡 중 처음 500곡만 보여 줘요. 전체 선택은 모든 검색 결과에 적용돼요.</p>}
     </>}
 
     {/* 다시 훑는 동안에도 패널을 유지한다(적용 결과·내보내기 안내가 사라지지 않게) */}
@@ -311,7 +311,7 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
         {batchState.failed.length > 0 && <details className="small"><summary>실패한 곡 {batchState.failed.length}곡</summary>
           <ul>{batchState.failed.slice(0, 200).map((f) => <li key={f.path}>{f.path} <span className="muted">· {f.reason}</span></li>)}</ul></details>}
       </>}
-      <p className="small muted">한 곡씩 이 컴퓨터에서 분석해요(곡당 수 초~수십 초). 이 탭을 닫으면 멈추지만, 다시 돌리면 이미 분석한 곡은 저장된 결과로 바로 넘어가요. 분석이 끝난 곡부터 아래 미리보기에 나오고, 확인한 뒤에만 파일에 씁니다. 목록에서 몇 곡만 골라 "선택한 곡 분석"을 써도 돼요.</p>
+      <p className="small muted">한 곡씩 이 컴퓨터에서 분석해요(곡당 수 초~수십 초). 이 탭을 닫으면 멈추지만, 다시 돌리면 이미 분석한 곡은 저장된 결과로 바로 넘어가요. 분석이 끝난 곡부터 아래 미리보기에 나오고, 확인한 뒤에만 파일에 써요. 목록에서 몇 곡만 골라 "선택한 곡 분석"을 써도 돼요.</p>
     </div>}
 
     {mode === 'tags' && (reviewed.length > 0 || waiting > 0) && <div className="fw-preview">
@@ -338,17 +338,17 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
         })}</tbody>
       </table>
       <label className="small"><input type="checkbox" checked={keepExisting} onChange={(e) => toggleKeep(e.target.checked)} /> 이미 들어 있는 키·에너지는 덮어쓰지 않기(빈 칸만 채우기)</label>
-      {differ.size > 0 && <p className="small warn">기존 태그와 분석 결과가 다른 곡이 {differ.size.toLocaleString()}곡 있어요. {keepExisting ? '지금은 기존 값을 그대로 둡니다(덮어쓰려면 "덮어쓰지 않기" 체크를 끄세요).' : '지금은 분석 값으로 덮어씁니다. 곡마다 확인하고, 기존 값을 남길 곡은 체크를 빼세요.'} 키 분석은 곡에 따라 틀릴 수 있어요.</p>}
-      {reviewed.length > PREVIEW_ROWS && <p className="small muted">{reviewed.length.toLocaleString()}곡 중 처음 {PREVIEW_ROWS}곡만 보여 줍니다. 적용은 체크된 전체("바뀜" {chosen.toLocaleString()}곡)에 됩니다.</p>}
+      {differ.size > 0 && <p className="small warn">기존 태그와 분석 결과가 다른 곡이 {differ.size.toLocaleString()}곡 있어요. {keepExisting ? '지금은 기존 값을 그대로 둬요(덮어쓰려면 "덮어쓰지 않기" 체크를 끄세요).' : '지금은 분석 값으로 덮어써요. 곡마다 확인하고, 기존 값을 남길 곡은 체크를 빼세요.'} 키 분석은 곡에 따라 틀릴 수 있어요.</p>}
+      {reviewed.length > PREVIEW_ROWS && <p className="small muted">{reviewed.length.toLocaleString()}곡 중 처음 {PREVIEW_ROWS}곡만 보여 줘요. 적용은 체크된 전체("바뀜" {chosen.toLocaleString()}곡)에 돼요.</p>}
       {!confirming ? <div className="fw-actions">
         <button className="btn-acc" onClick={() => setConfirming(true)} disabled={!chosen || !!busy || !!progress || batchState.running}>원본에 적용 ({chosen}곡)</button>
         <label className="small"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /> 쓰기 전에 원본 백업(되돌리기 가능)</label>
       </div> : <div className="fw-confirm" role="alertdialog" aria-label="적용 확인">
-        <p><b>{chosen}곡</b>의 원본 파일에 키·에너지 태그를 씁니다. 오디오와 다른 태그는 그대로 둡니다.</p>
+        <p><b>{chosen}곡</b>의 원본 파일에 키·에너지 태그를 써요. 오디오와 다른 태그는 그대로 둬요.</p>
         <p className="small">{backup
-          ? <>원본은 먼저 <b>{dir?.name}/{BACKUP_DIR}</b> 폴더에 복사해 둡니다(곡 크기만큼 공간이 더 듭니다). 아래 기록에서 되돌릴 수 있어요.</>
-          : <span className="warn">백업 없이 씁니다. 되돌릴 수 없어요.</span>}</p>
-        <p className="small muted">DJ 앱에 이미 등록된 곡은 앱에서 태그를 다시 읽어야 바뀐 값이 보입니다.</p>
+          ? <>원본은 먼저 <b>{dir?.name}/{BACKUP_DIR}</b> 폴더에 복사해 둬요(곡 크기만큼 공간이 더 들어요). 아래 기록에서 되돌릴 수 있어요.</>
+          : <span className="warn">백업 없이 써요. 되돌릴 수 없어요.</span>}</p>
+        <p className="small muted">DJ 앱에 이미 등록된 곡은 앱에서 태그를 다시 읽어야 바뀐 값이 보여요.</p>
         <div className="fw-actions">
           <button className="btn-acc" onClick={apply}>적용하기</button>
           <button className="ghost" onClick={() => setConfirming(false)}>취소</button>
@@ -368,7 +368,7 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
         <span className="small">{new Date(j.at).toLocaleString()} · {j.items[0]?.kind === 'rename' ? `이름 바꾸기 ${j.items.length}곡` : j.items[0]?.kind === 'trash' ? `휴지통으로 옮기기 ${j.items.length}개` : `태그 쓰기 ${j.items.length}곡 · 백업 ${BACKUP_DIR}/${j.id}`}</span>
         <button className="ghost sm" onClick={() => undo(j)} disabled={!!busy}>되돌리기</button>
       </div>)}
-      <p className="small muted">이름 바꾸기는 원래 이름으로, 휴지통으로 옮긴 파일은 원래 자리로, 태그 쓰기는 백업으로 되돌립니다(되돌린 곡의 백업은 지워요). 적용한 뒤 다른 프로그램이 고친 파일은 되돌리지 않고 알려 드려요. 백업·휴지통 폴더는 확인이 끝나면 아래 "정리용 폴더 비우기"에서 비울 수 있어요.</p>
+      <p className="small muted">이름 바꾸기는 원래 이름으로, 휴지통으로 옮긴 파일은 원래 자리로, 태그 쓰기는 백업으로 되돌려요(되돌린 곡의 백업은 지워요). 적용한 뒤 다른 프로그램이 고친 파일은 되돌리지 않고 알려 드려요. 백업·휴지통 폴더는 확인이 끝나면 아래 "정리용 폴더 비우기"에서 비울 수 있어요.</p>
     </div>}
 
     {dir && access === 'granted' && <CleanupPanel dir={dir} journals={journals.filter((j) => j.rootName === dir.name)} refreshKey={entries}

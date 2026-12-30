@@ -113,6 +113,6 @@ describe('Rekordbox 오류 처리', () => {
 
   it('트랙이 없으면 empty', () => {
     const empty = '<?xml version="1.0"?><DJ_PLAYLISTS><COLLECTION Entries="0"/></DJ_PLAYLISTS>';
-    expect(() => parseText('x.xml', empty)).toThrowError(/트랙이 없습니다/);
+    expect(() => parseText('x.xml', empty)).toThrowError(/트랙이 없어요/);
   });
 });

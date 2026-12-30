@@ -127,10 +127,10 @@ export function KeyWheelView({ library, onLoadSample }: { library?: ParsedLibrar
   return (
     <main className="kw">
       <section className="kw-head">
-        <span className="eyebrow">Key wheel</span>
+        <span className="eyebrow">키 휠</span>
         <h1>다음에 뭘 섞을까</h1>
         <p className="muted">
-          지금 키(또는 곡)를 고르면 어울리는 키 이동과{tracks ? ' 내 라이브러리에서 다음 곡' : ' 이동 방법'}을 보여줍니다. 휠의 칸을 누르면 그 키로 바뀝니다.
+          지금 키(또는 곡)를 고르면 어울리는 키 이동과{tracks ? ' 내 라이브러리에서 다음 곡' : ' 이동 방법'}을 보여줘요. 휠의 칸을 누르면 그 키로 바뀌어요.
         </p>
       </section>
 
@@ -152,8 +152,8 @@ export function KeyWheelView({ library, onLoadSample }: { library?: ParsedLibrar
           </div>
           {result?.currentHeard && result.currentHeard.key !== s.key && (
             <p className="heard-note">
-              키 락이 꺼져 있어서 <KeyChip camelot={s.key} /> 곡의 템포를 {fmtPct(pitchOfTrack ?? 0)} 바꾸면 <KeyChip camelot={result.currentHeard.key} />로 들립니다
-              {result.currentHeard.boundary ? ` (반음 경계라 ${result.currentHeard.alt}로 들릴 수도 있음)` : ''}. 휠은 들리는 키 기준입니다.
+              키 락이 꺼져 있어서 <KeyChip camelot={s.key} /> 곡의 템포를 {fmtPct(pitchOfTrack ?? 0)} 바꾸면 <KeyChip camelot={result.currentHeard.key} />로 들려요
+              {result.currentHeard.boundary ? ` (반음 경계라 ${result.currentHeard.alt}로 들릴 수도 있음)` : ''}. 휠은 들리는 키 기준이에요.
             </p>
           )}
         </div>
@@ -177,7 +177,7 @@ export function KeyWheelView({ library, onLoadSample }: { library?: ParsedLibrar
                   </button>
                 </div>
               ) : (
-                <span className="muted small">키 {s.key}만 고름 · 아래에서 곡을 찾으면 BPM도 맞춰집니다</span>
+                <span className="muted small">키 {s.key}만 고름 · 아래에서 곡을 찾으면 BPM도 맞춰져요</span>
               )}
             </div>
             {tracks && (
@@ -294,14 +294,14 @@ export function KeyWheelView({ library, onLoadSample }: { library?: ParsedLibrar
                   <>
                     {' '}
                     <a className="link" href="#/gig">
-                      Gig check에서 고치기 →
+                      공연 점검에서 고치기 →
                     </a>
                   </>
                 )}
               </span>
             </div>
             {shown.length === 0 ? (
-              <p className="muted">조건에 맞는 곡이 없습니다.</p>
+              <p className="muted">조건에 맞는 곡이 없어요.</p>
             ) : (
               <ol className="rec-list">
                 {shown.map((r, i) => (

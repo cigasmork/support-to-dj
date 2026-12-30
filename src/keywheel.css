@@ -424,7 +424,7 @@
   text-align: right;
 }
 .move:hover {
-  border-color: var(--acc);
+  border-color: var(--mute);
 }
 .move.on {
   background: var(--acc-dim);
@@ -514,7 +514,7 @@ a.ghost {
   font-size: 12px;
   font-weight: 500;
   background: var(--acc-dim);
-  color: var(--acc);
+  color: var(--mute);
   border: 0;
   border-radius: 99px;
   padding: 4px 10px;
@@ -642,7 +642,7 @@ a.ghost {
   outline: 1px solid var(--acc);
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1340px) {
   .rec {
     grid-template-columns: 24px 100px minmax(0, 1fr) 84px auto;
   }

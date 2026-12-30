@@ -91,7 +91,7 @@ export async function separateChunk(ch: Float32Array[], run: StemRunner): Promis
   const fft = new FFT(N);
   const specs = ch.map((x) => stft(x, fft));
   const frames = specs[0].frames;
-  if (frames > T) throw new Error('조각이 너무 깁니다.');
+  if (frames > T) throw new Error('조각이 너무 길어요.');
   // 모델 입력: 크기, 아래 1024칸, 512프레임까지 0으로 채움
   const input = new Float32Array(2 * T * F);
   for (let c = 0; c < 2; c++)

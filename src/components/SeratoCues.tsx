@@ -61,7 +61,7 @@ export function SeratoCues({ library, onUpdate }: { library: ParsedLibrary; onUp
           파일 {state.s.files.toLocaleString()}개 중 {state.s.matched.toLocaleString()}개를 라이브러리 곡과 맞췄고, {state.s.withTags.toLocaleString()}곡에서 Serato 태그를 찾았어요 · 핫큐{' '}
           {state.s.hotcues.toLocaleString()}개, 루프 {state.s.loops.toLocaleString()}개, 비트그리드 {state.s.grids.toLocaleString()}곡을 채웠어요
           {state.s.kept ? ` · 이미 큐가 있던 ${state.s.kept}곡은 그대로` : ''}
-          {state.s.unmatched.length ? ` · 라이브러리에 없는 파일 ${state.s.unmatched.length}개` : ''}. Gig check·오토 큐 비교·내보내기에 바로 쓰여요.
+          {state.s.unmatched.length ? ` · 라이브러리에 없는 파일 ${state.s.unmatched.length}개` : ''}. 공연 점검·오토 큐 비교·내보내기에 바로 쓰여요.
         </p>
       )}
       {state.kind === 'error' && <p className="status error">{state.message}</p>}

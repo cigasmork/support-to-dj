@@ -152,7 +152,7 @@ describe('음원 폴더 ↔ 라이브러리 곡', () => {
         { id: 'b', title: 'B', artist: '', cues: [{ type: 'cue', hotcue: 0, startSec: 1 }], beatgrid: [], location: '/Users/dj/Music/b.mp3' },
       ],
       playlists: [],
-      warnings: ['Serato 큐 포인트와 재생 횟수는 database V2에 없어서 불러오지 않았습니다.'],
+      warnings: ['Serato 큐 포인트와 재생 횟수는 database V2에 없어서 불러오지 않았어요.'],
     } as never;
     const { library, summary } = await readSeratoFolder(lib, [
       { path: 'Music/a.mp3', file: new Blob([mp3]) },

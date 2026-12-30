@@ -104,6 +104,10 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
     setNote(`변경 ${chosen.length}칸을 CSV로 내려받았어요. 엑셀에서 열어 확인하거나 다른 태그 편집기에서 참고하세요.`);
   };
 
+  // 지금 보이는(걸러진) 제안과 그중 빼 둔 칸 수
+  const shownKeys = grouped.flatMap(([, list]) => list.map(changeKey));
+  const offShown = shownKeys.filter((k) => off.has(k)).length;
+  const filtered = filter !== 'all' || !!query.trim();
   const changedGenres = rows.filter((r) => (genreMap.get(r.raw) ?? r.raw) !== r.raw).length;
 
   return (
@@ -181,43 +185,19 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
         </details>
       )}
 
-      <section className="cr-bar td-bar">
-        <ExportButtons
-          job={exportJob}
-          platform={library.platform}
-          formats={['rekordbox', 'traktor']}
-          disabled={!chosen.length}
-          label={`${chosenTracks}곡 ${chosen.length}칸을 바꿔서`}
-        />
-        <button className="ghost sm" disabled={!chosen.length} onClick={doCsv}>
-          변경 목록 CSV
-        </button>
-        {canWriteFolders() ? (
-          <button className="btn-acc sm" disabled={!chosen.length} onClick={() => setWriting(true)} aria-expanded={writing}>
-            음악 파일에 쓰기
-          </button>
-        ) : (
-          <span className="muted small">음악 파일에 직접 쓰기는 Chrome·Edge(PC)에서 돼요.</span>
-        )}
-        {off.size > 0 && (
-          <button className="link small" onClick={() => setOff(new Set())}>
-            뺀 것 {off.size}칸 다시 넣기
-          </button>
-        )}
-        {note && <span className="muted small cr-note">{note}</span>}
-      </section>
-
-      {writing && <LibraryWritePanel tracks={library.tracks} chosen={chosen} options={options} onClose={() => setWriting(false)} />}
-
-      <section className="au-card" aria-label="변경 제안 검색과 선택">
-        <label>곡·아티스트·변경 내용 검색 <input type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(PAGE); }} placeholder="예: 아티스트 이름" /></label>{' '}
-        <button className="ghost sm" onClick={() => toggleOff(grouped.flatMap(([, list]) => list.map(changeKey)), true)}>표시된 제안 전체 선택</button>{' '}
-        <button className="ghost sm" onClick={() => toggleOff(grouped.flatMap(([, list]) => list.map(changeKey)), false)}>표시된 제안 전체 선택 해제</button>
-        <p className="small muted">검색·규칙 필터에 해당하는 {grouped.length.toLocaleString()}곡 · 전체 제안 중 {chosen.length.toLocaleString()}칸 선택. 각 항목에서 변경 전과 후를 확인하세요.</p>
-      </section>
-
-      {changes.length > 0 ? (
+      {changes.length > 0 || writing ? (
         <>
+          <input
+            className="search"
+            type="search"
+            aria-label="바꿀 내용 찾기"
+            placeholder="곡, 아티스트, 바꿀 내용으로 찾기"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(PAGE);
+            }}
+          />
           <section className="match-summary" aria-label="규칙으로 거르기">
             <button className={`match-chip${filter === 'all' ? ' on' : ''}`} onClick={() => setFilter('all')}>
               전체 <b className="num">{new Set(changes.map((c) => c.trackId)).size}</b>곡
@@ -229,6 +209,38 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
             ))}
           </section>
 
+          <section className="cr-bar td-bar" aria-label="고른 변경 적용">
+            <span className="td-count" role="status">
+              <b>{chosen.length.toLocaleString()}칸 선택됨</b> <span className="muted">{chosenTracks.toLocaleString()}곡</span>
+            </span>
+            <button className="ghost sm" disabled={!offShown} onClick={() => toggleOff(shownKeys, true)}>
+              {filtered ? `걸러진 ${shownKeys.length.toLocaleString()}칸 선택` : '모두 선택'}
+            </button>
+            <button className="ghost sm td-none" disabled={offShown === shownKeys.length} onClick={() => toggleOff(shownKeys, false)}>
+              {filtered ? `걸러진 ${shownKeys.length.toLocaleString()}칸 해제` : '모두 해제'}
+            </button>
+            {canWriteFolders() ? (
+              <button className="btn-acc sm" disabled={!chosen.length} onClick={() => setWriting(true)} aria-expanded={writing}>
+                음악 파일에 쓰기
+              </button>
+            ) : (
+              <span className="muted small">음악 파일에 직접 쓰기는 Chrome·Edge(PC)에서 돼요.</span>
+            )}
+            <ExportButtons
+              job={exportJob}
+              platform={library.platform}
+              formats={['rekordbox', 'traktor']}
+              disabled={!chosen.length}
+            />
+            <button className="ghost sm" disabled={!chosen.length} onClick={doCsv}>
+              변경 목록 CSV
+            </button>
+            {note && <span className="muted small cr-note">{note}</span>}
+          </section>
+
+          {writing && <LibraryWritePanel tracks={library.tracks} chosen={chosen} options={options} onClose={() => setWriting(false)} />}
+
+          {!grouped.length && <p className="muted">찾는 내용과 맞는 변경이 없어요.</p>}
           <ol className="td-list">
             {grouped.slice(0, limit).map(([id, list]) => (
               <TrackChanges key={id} track={byId.get(id)!} changes={list} off={off} onToggle={toggleOff} />
@@ -282,7 +294,7 @@ function TrackChanges({ track, changes, off, onToggle }: { track: Track; changes
 function Head() {
   return (
     <section className="kw-head">
-      <span className="eyebrow">Tag tidy</span>
+      <span className="eyebrow">태그 정리</span>
       <h1>태그·장르 정리</h1>
       <p className="muted">
         홍보 문구, 트랙 번호, 전부 대문자, 깨진 글자, 제각각인 장르 표기를 찾아 고칠 내용을 미리 보여 줘요. 고른 변경은 두 가지로 반영할 수 있어요.
@@ -292,7 +304,7 @@ function Head() {
         <li><b>Rekordbox XML·Traktor NML</b>: 음악 파일은 그대로 두고 DJ 앱의 곡 정보만 고칠 파일을 내려받아요. DJ 앱에서 가져와야 반영돼요.</li>
       </ul>
       <p className="muted small">
-        라이브러리 없이 폴더만으로 정리하려면 <a href="#/folder">폴더 살펴보기</a>의 "태그 정리" 탭을 쓰세요.
+        라이브러리 없이 폴더만으로 정리하려면 <a href="#/folder">폴더 화면</a>의 "태그 정리" 탭을 쓰세요.
       </p>
     </section>
   );

@@ -86,7 +86,7 @@ export class BitWriter {
 
   /** 지금까지 쓴 바이트(정렬된 상태여야 함). */
   bytes(): Uint8Array {
-    if (this.n) throw new Error('BitWriter가 바이트 경계에 있지 않습니다');
+    if (this.n) throw new Error('BitWriter가 바이트 경계에 있지 않아요');
     return this.buf.subarray(0, this.len);
   }
 }
@@ -107,7 +107,7 @@ export class BitReader {
     let v = 0;
     while (bits > 0) {
       const idx = this.pos >> 3;
-      if (idx >= this.b.length) throw new RangeError('FLAC 데이터가 중간에 끝났습니다');
+      if (idx >= this.b.length) throw new RangeError('FLAC 데이터가 중간에 끝났어요');
       const off = this.pos & 7;
       const avail = 8 - off;
       const take = avail < bits ? avail : bits;
@@ -129,7 +129,7 @@ export class BitReader {
     let q = 0;
     for (;;) {
       const idx = this.pos >> 3;
-      if (idx >= this.b.length) throw new RangeError('FLAC 데이터가 중간에 끝났습니다');
+      if (idx >= this.b.length) throw new RangeError('FLAC 데이터가 중간에 끝났어요');
       const off = this.pos & 7;
       const rest = (this.b[idx] << off) & 0xff; // 남은 비트를 위로 붙임
       if (rest === 0) {

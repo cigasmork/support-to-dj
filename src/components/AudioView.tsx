@@ -55,6 +55,35 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
     if (!selId) setSelId(ids[0]);
   };
 
+  // 화면 어디에 떨어뜨려도 받는다
+  const addRef = useRef(add);
+  addRef.current = add;
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+      setDrag(true);
+    };
+    // 창 밖으로 나갈 때만 relatedTarget이 비어 있다
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDrag(false);
+    };
+    const drop = (e: DragEvent) => {
+      setDrag(false);
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+      addRef.current(e.dataTransfer.files);
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', drop);
+    };
+  }, []);
+
   const sel = items.find((x) => x.id === selId) ?? items.find((x) => x.result);
   const done = items.filter((x) => x.result);
   const pairs = useMemo(
@@ -106,7 +135,7 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
   return (
     <main className="kw au">
       <section className="kw-head">
-        <span className="eyebrow">Audio check</span>
+        <span className="eyebrow">오디오 분석</span>
         <h1>음량과 실제 음질 확인</h1>
         <p className="muted">
           음원 파일을 넣으면 통합 음량(LUFS)·트루 피크·음량 범위를 재고, 스펙트럼으로 고역이 잘린 곳을 찾아 "가짜 320"이나 MP3를 바꾼 무손실 파일을 가려내요. 파일은 이
@@ -114,19 +143,7 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
         </p>
       </section>
 
-      <div
-        className={`au-drop${drag ? ' over' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDrag(true);
-        }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDrag(false);
-          add(e.dataTransfer.files);
-        }}
-      >
+      <div className={`au-drop${drag ? ' over' : ''}`}>
         <b>음원 파일을 끌어다 놓으세요</b>
         <span className="muted small">WAV · AIFF · FLAC · MP3 · M4A · OGG. 여러 개나 폴더째 넣어도 돼요. 한 곡씩 차례로 분석하고, 같은 파일은 저장된 결과를 써요.</span>
         <div className="au-drop-actions">
@@ -223,7 +240,7 @@ function Detail({ item, track, weights }: { item: AudioItem; track?: Track; weig
         <p className="small au-link">
           라이브러리 곡: <b>{track.artist ? `${track.artist} – ` : ''}{track.title}</b>
           {track.bitrateKbps ? ` · 태그 ${track.bitrateKbps}kbps` : ''}
-          {track.fileType ? ` · ${track.fileType.toUpperCase()}` : ''} · <a href="#/gig">Gig check에서 보기 →</a>
+          {track.fileType ? ` · ${track.fileType.toUpperCase()}` : ''} · <a href="#/gig">공연 점검에서 보기 →</a>
         </p>
       )}
 
@@ -673,7 +690,7 @@ function TagBatchDownload({ items, weights }: { items: AudioItem[]; weights: Ene
       for (const item of items) {
         const tags = tagsFor(item, weights);
         if (!tagSupported(item.file.name) || (!tags.key && tags.energy === undefined)) {
-          failures.push(`${item.file.name}: 지원하지 않거나 저장할 분석 결과가 없습니다.`); continue;
+          failures.push(`${item.file.name}: 지원하지 않거나 저장할 분석 결과가 없어요.`); continue;
         }
         try {
           const data = writeAnalysisTags(new Uint8Array(await item.file.arrayBuffer()), item.file.name, tags);
@@ -687,7 +704,7 @@ function TagBatchDownload({ items, weights }: { items: AudioItem[]; weights: Ene
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
       setStatus(`${files.length}곡 저장${failures.length ? ` · ${failures.length}곡 제외: ${failures.join(' / ')}` : ''}`);
-    } catch (e) { setStatus(e instanceof Error ? e.message : 'ZIP을 만들지 못했습니다.'); }
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'ZIP을 만들지 못했어요.'); }
     finally { setBusy(false); }
   };
   return <div className="au-fill"><button className="ghost sm" onClick={save} disabled={busy || !items.length}>{busy ? '태그 사본 준비 중…' : '분석한 곡 태그 사본 ZIP'}</button>{status && <span className="small" role="status">{status}</span>}</div>;
@@ -706,14 +723,14 @@ function TagDownload({ item, weights }: { item: AudioItem; weights: EnergyWeight
       const url = URL.createObjectURL(new Blob([data as BlobPart], { type: item.file.type || 'application/octet-stream' }));
       const a = document.createElement('a'); a.href = url; a.download = item.file.name.replace(/(\.[^.]+)$/, ' - tagged$1'); a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (e) { setError(e instanceof Error ? e.message : '태그 저장에 실패했습니다.'); }
+    } catch (e) { setError(e instanceof Error ? e.message : '태그 저장에 실패했어요.'); }
     finally { setBusy(false); }
   };
   return <div className="au-card">
     <b>분석 결과를 파일 태그로 저장</b>
-    <p className="small muted">키 {tags.key ?? '없음'} · 에너지 {energy ?? '없음'} (1~10, 추정). MP3·FLAC·WAV·AIFF 사본을 내려받습니다. 기존 키와 ENERGY 태그는 분석 결과로 바뀌며 원본은 그대로 유지됩니다. ENERGY는 사용자 태그여서 DJ 앱마다 표시 여부가 다릅니다. 앱에 이미 등록된 곡은 태그를 새로 읽거나 다시 가져와야 할 수 있습니다.</p>
+    <p className="small muted">키 {tags.key ?? '없음'} · 에너지 {energy ?? '없음'} (1~10, 추정). MP3·FLAC·WAV·AIFF 사본을 내려받아요. 기존 키와 ENERGY 태그는 분석 결과로 바뀌며 원본은 그대로 유지돼요. ENERGY는 사용자 태그여서 DJ 앱마다 표시 여부가 달라요. 앱에 이미 등록된 곡은 태그를 새로 읽거나 다시 가져와야 할 수 있어요.</p>
     <button className="ghost sm" onClick={save} disabled={!supported || busy || (!tags.key && energy === undefined)}>{busy ? '파일 준비 중…' : '태그를 넣은 사본 다운로드'}</button>
-    {!supported && <span className="small muted"> MP3·FLAC·WAV·AIFF만 지원합니다.</span>}
+    {!supported && <span className="small muted"> MP3·FLAC·WAV·AIFF만 지원해요.</span>}
     {error && <p className="status error">{error}</p>}
   </div>;
 }

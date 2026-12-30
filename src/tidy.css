@@ -18,7 +18,7 @@
   cursor: pointer;
 }
 .td-rule.on {
-  border-color: var(--acc);
+  border-color: var(--mute);
 }
 .td-rule input {
   accent-color: var(--acc);
@@ -37,8 +37,16 @@
   font-size: 14px;
 }
 .td-n {
-  color: var(--acc);
+  color: var(--text);
   margin-left: 4px;
+}
+
+.td-count {
+  font-size: 14px;
+  margin-right: 4px;
+}
+.td-none {
+  margin-right: auto;
 }
 
 .td-genres {
@@ -163,10 +171,26 @@
   .td-diffs {
     padding-left: 0;
   }
+  /* 체크 상자 | 칸 이름 | 변경 전·후를 위아래로 */
+  .td-diffs label {
+    display: grid;
+    grid-template-columns: 22px 52px minmax(0, 1fr);
+    gap: 2px 8px;
+    padding: 4px 0;
+  }
+  .td-diffs input {
+    grid-row: 1 / 4;
+  }
+  .td-arrow {
+    display: none;
+  }
+  .td-from,
+  .td-to,
+  .td-why {
+    grid-column: 3;
+  }
   .td-why {
     margin-left: 0;
-    flex-basis: 100%;
-    padding-left: 22px;
   }
 }
 

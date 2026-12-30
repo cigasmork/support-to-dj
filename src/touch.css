@@ -1,0 +1,86 @@
+/* 손가락으로 쓰는 기기에서는 누를 곳을 44px 이상으로 키운다(마우스 화면의 밀도는 그대로) */
+@media (pointer: coarse) {
+  .ghost,
+  .ghost.sm,
+  .btn-acc,
+  .btn-acc.sm,
+  .seg button,
+  .seg-btns button,
+  .match-chip,
+  .genre-chips button,
+  .guide-apps button,
+  .cr-chip,
+  .fw-tabs button,
+  .playlists button,
+  .more-items button,
+  .toast-x,
+  .icon,
+  .search,
+  select,
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']) {
+    min-height: 44px;
+  }
+  .toast-x,
+  .icon {
+    min-width: 44px;
+  }
+  a.ghost,
+  summary.ghost {
+    display: inline-flex;
+    align-items: center;
+  }
+  .td-diffs label {
+    align-content: center;
+  }
+  .side .brand,
+  .cr-group-toggle,
+  .cr-item > button {
+    min-height: 44px;
+  }
+  /* 체크 상자 둘레까지 눌리게 한다 */
+  .cr-item input {
+    position: relative;
+  }
+  .cr-item > button {
+    align-items: center;
+  }
+  .cr-item input::after {
+    content: '';
+    position: absolute;
+    inset: -12px -6px;
+  }
+  .key-link {
+    display: inline-block;
+    padding-block: 12px;
+    margin-block: -12px;
+  }
+  /* 글 속 링크는 줄 간격을 바꾸지 않고 누를 수 있는 범위만 넓힌다 */
+  .link,
+  main p a:not([class]) {
+    padding-block: 14px;
+    margin-block: -14px;
+  }
+  th > button {
+    padding-block: 14px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 20px;
+    height: 20px;
+  }
+  .gig-fix,
+  .gig-showfixed,
+  .cr-item,
+  .td-diffs label,
+  .td-genres > summary,
+  .notes > summary {
+    min-height: 44px;
+  }
+  .td-genres > summary,
+  .notes > summary {
+    align-content: center;
+  }
+  .gig-bar {
+    min-height: 44px;
+  }
+}

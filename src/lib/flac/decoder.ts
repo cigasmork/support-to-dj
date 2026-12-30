@@ -20,7 +20,7 @@ export interface DecodeResult {
 
 function readResidual(r: BitReader, out: Int32Array, blockN: number, order: number): void {
   const method = r.read(2);
-  if (method > 1) throw new AudioFileError('지원하지 않는 잔차 부호화 방식입니다.');
+  if (method > 1) throw new AudioFileError('지원하지 않는 잔차 부호화 방식이에요.');
   const po = r.read(4);
   const pbits = method ? 5 : 4;
   const escape = method ? 31 : 15;
@@ -28,7 +28,7 @@ function readResidual(r: BitReader, out: Int32Array, blockN: number, order: numb
   let idx = order;
   for (let p = 0; p < 1 << po; p++) {
     const cnt = p === 0 ? per - order : per;
-    if (cnt < 0) throw new AudioFileError('잘못된 파티션 크기입니다.');
+    if (cnt < 0) throw new AudioFileError('잘못된 파티션 크기예요.');
     const k = r.read(pbits);
     if (k === escape) {
       const nb = r.read(5);
@@ -40,7 +40,7 @@ function readResidual(r: BitReader, out: Int32Array, blockN: number, order: numb
 }
 
 function readSubframe(r: BitReader, n: number, bps: number): Int32Array {
-  if (r.read(1) !== 0) throw new AudioFileError('서브프레임 패딩 비트가 0이 아닙니다.');
+  if (r.read(1) !== 0) throw new AudioFileError('서브프레임 패딩 비트가 0이 아니에요.');
   const type = r.read(6);
   const wasted = r.read(1) ? r.readUnary() + 1 : 0;
   const ebps = bps - wasted;
@@ -72,9 +72,9 @@ function readSubframe(r: BitReader, n: number, bps: number): Int32Array {
     const order = type - 31;
     for (let i = 0; i < order; i++) x[i] = r.readSigned(ebps);
     const precision = r.read(4) + 1;
-    if (precision === 16) throw new AudioFileError('잘못된 LPC 정밀도입니다.');
+    if (precision === 16) throw new AudioFileError('잘못된 LPC 정밀도예요.');
     const shift = r.readSigned(5);
-    if (shift < 0) throw new AudioFileError('음수 LPC shift는 허용되지 않습니다.');
+    if (shift < 0) throw new AudioFileError('음수 LPC shift는 허용되지 않아요.');
     const q = new Int32Array(order);
     for (let j = 0; j < order; j++) q[j] = r.readSigned(precision);
     readResidual(r, x, n, order);
@@ -85,7 +85,7 @@ function readSubframe(r: BitReader, n: number, bps: number): Int32Array {
       x[i] += Math.floor(s / div);
     }
   } else {
-    throw new AudioFileError(`알 수 없는 서브프레임 종류(${type})입니다.`);
+    throw new AudioFileError(`알 수 없는 서브프레임 종류(${type})예요.`);
   }
   if (wasted) for (let i = 0; i < n; i++) x[i] *= 2 ** wasted;
   return x;
@@ -106,7 +106,7 @@ export function decodeFlac(bytes: Uint8Array): DecodeResult {
     if (r.read(14) !== 0x3ffe) {
       // 끝에 붙은 ID3v1 같은 꼬리 데이터면 멈춘다.
       if (si.totalSamples && pos >= si.totalSamples) break;
-      throw new AudioFileError(`프레임 동기 신호가 없습니다(${frameStart}바이트).`);
+      throw new AudioFileError(`프레임 동기 신호가 없어요(${frameStart}바이트).`);
     }
     r.read(1);
     r.read(1); // 블록 방식(고정/가변): 프레임 헤더에 블록 크기가 있어서 둘 다 같은 방법으로 읽힌다
@@ -127,17 +127,17 @@ export function decodeFlac(bytes: Uint8Array): DecodeResult {
     else if (bsCode === 6) n = r.read(8) + 1;
     else if (bsCode === 7) n = r.read(16) + 1;
     else if (bsCode >= 8) n = 256 << (bsCode - 8);
-    else throw new AudioFileError('잘못된 블록 크기 코드입니다.');
+    else throw new AudioFileError('잘못된 블록 크기 코드예요.');
     if (srCode === 12) r.read(8);
     else if (srCode === 13 || srCode === 14) r.read(16);
     // 샘플레이트는 STREAMINFO 값을 쓴다(프레임마다 바뀌지 않는다고 본다).
     const headerEnd = r.bytePos;
-    if (r.read(8) !== crc8(bytes, frameStart, headerEnd)) throw new AudioFileError(`프레임 헤더 CRC가 맞지 않습니다(프레임 ${frames}).`);
+    if (r.read(8) !== crc8(bytes, frameStart, headerEnd)) throw new AudioFileError(`프레임 헤더 CRC가 맞지 않아요(프레임 ${frames}).`);
 
     const bps = bpsCode === 0 ? si.bitsPerSample : BPS_TABLE[bpsCode];
-    if (!bps) throw new AudioFileError('잘못된 샘플 크기 코드입니다.');
+    if (!bps) throw new AudioFileError('잘못된 샘플 크기 코드예요.');
     const fch = chCode < 8 ? chCode + 1 : 2;
-    if (fch !== nch) throw new AudioFileError('프레임의 채널 수가 STREAMINFO와 다릅니다.');
+    if (fch !== nch) throw new AudioFileError('프레임의 채널 수가 STREAMINFO와 달라요.');
 
     const subs: Int32Array[] = [];
     for (let c = 0; c < fch; c++) {
@@ -146,7 +146,7 @@ export function decodeFlac(bytes: Uint8Array): DecodeResult {
     }
     r.alignToByte();
     const frameEnd = r.bytePos;
-    if (r.read(16) !== crc16(bytes, frameStart, frameEnd)) throw new AudioFileError(`프레임 CRC가 맞지 않습니다(프레임 ${frames}).`);
+    if (r.read(16) !== crc16(bytes, frameStart, frameEnd)) throw new AudioFileError(`프레임 CRC가 맞지 않아요(프레임 ${frames}).`);
 
     if (chCode === 8) {
       const [L, S] = subs;

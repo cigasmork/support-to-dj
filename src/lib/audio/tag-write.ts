@@ -43,28 +43,28 @@ function emptyCommDesc(body: Uint8Array): boolean {
 const encoder = new TextEncoder();
 const concat = (...parts: Uint8Array[]) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 const sync = (n: number) => new Uint8Array([(n >>> 21) & 127, (n >>> 14) & 127, (n >>> 7) & 127, n & 127]);
-const readSync = (b: Uint8Array, o: number) => { if (o + 4 > b.length || b.subarray(o, o + 4).some(x => x & 128)) throw new Error('잘못된 ID3 크기입니다.'); return b[o] * 2097152 + b[o + 1] * 16384 + b[o + 2] * 128 + b[o + 3]; };
+const readSync = (b: Uint8Array, o: number) => { if (o + 4 > b.length || b.subarray(o, o + 4).some(x => x & 128)) throw new Error('잘못된 ID3 크기예요.'); return b[o] * 2097152 + b[o + 1] * 16384 + b[o + 2] * 128 + b[o + 3]; };
 const ascii = (b: Uint8Array) => String.fromCharCode(...b);
 
 function mp3(bytes: Uint8Array, tags: TagEdits): Uint8Array {
   const drop = new Set(textKeys(tags).map((f) => ID3_FRAME[f]));
   let version = 3, offset = 0; const frames: Uint8Array[] = [];
   if (ascii(bytes.subarray(0, 3)) === 'ID3') {
-    if (bytes.length < 10 || ![3, 4].includes(bytes[3]) || bytes[5] !== 0) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
-    version = bytes[3]; const end = 10 + readSync(bytes, 6); if (end > bytes.length) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+    if (bytes.length < 10 || ![3, 4].includes(bytes[3]) || bytes[5] !== 0) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
+    version = bytes[3]; const end = 10 + readSync(bytes, 6); if (end > bytes.length) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
     let pos = 10;
     while (pos < end) {
-      if (bytes[pos] === 0) { if (bytes.subarray(pos, end).some(x => x !== 0)) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.'); break; }
-      if (pos + 10 > end) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+      if (bytes[pos] === 0) { if (bytes.subarray(pos, end).some(x => x !== 0)) throw new Error('파일 형식을 안전하게 처리할 수 없어요.'); break; }
+      if (pos + 10 > end) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
       const id = ascii(bytes.subarray(pos, pos + 4));
-      if (!/^[A-Z0-9]{4}$/.test(id)) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+      if (!/^[A-Z0-9]{4}$/.test(id)) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
       const size = version === 4 ? readSync(bytes, pos + 4) : new DataView(bytes.buffer, bytes.byteOffset + pos + 4, 4).getUint32(0);
-      const next = pos + 10 + size; if (next > end) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+      const next = pos + 10 + size; if (next > end) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
       const body = bytes.subarray(pos + 10, next);
       let energy = false;
       if (id === 'TXXX' && tags.energy !== undefined) {
         // Only recognize simple Latin-1/UTF-8 descriptions; keep other TXXX frames intact.
-        if ((bytes[pos + 8] | bytes[pos + 9]) !== 0) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+        if ((bytes[pos + 8] | bytes[pos + 9]) !== 0) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
         if (body[0] === 0 || body[0] === 3) { const zero = body.indexOf(0, 1); energy = zero >= 0 && new TextDecoder().decode(body.subarray(1, zero)).toUpperCase() === 'ENERGY'; }
         else if (body[0] === 1 || body[0] === 2) {
           let endName = 1; while (endName + 1 < body.length && (body[endName] || body[endName + 1])) endName += 2;
@@ -74,7 +74,7 @@ function mp3(bytes: Uint8Array, tags: TagEdits): Uint8Array {
       }
       let text = drop.has(id) && id !== 'COMM';
       if (id === 'COMM' && drop.has('COMM')) {
-        if ((bytes[pos + 8] | bytes[pos + 9]) !== 0) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+        if ((bytes[pos + 8] | bytes[pos + 9]) !== 0) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
         text = body.length >= 5 && emptyCommDesc(body);
       }
       if (!(id === 'TKEY' && tags.key) && !energy && !text) frames.push(bytes.slice(pos, next));
@@ -82,7 +82,7 @@ function mp3(bytes: Uint8Array, tags: TagEdits): Uint8Array {
     }
     offset = end;
   }
-  if (offset + 2 > bytes.length || bytes[offset] !== 0xff || (bytes[offset + 1] & 0xe0) !== 0xe0) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+  if (offset + 2 > bytes.length || bytes[offset] !== 0xff || (bytes[offset + 1] & 0xe0) !== 0xe0) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
   const frame = (id: string, value: string, userText = false) => {
     // UTF-16 with BOM works in both ID3v2.3 and v2.4.
     const encoded = userText ? value.replace('\0', '\0\uFEFF') : value;
@@ -107,28 +107,28 @@ function mp3(bytes: Uint8Array, tags: TagEdits): Uint8Array {
     } else added.push(frame(ID3_FRAME[f], v));
   }
   frames.unshift(...added);
-  const body = concat(...frames); if (body.length >= 0x10000000) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+  const body = concat(...frames); if (body.length >= 0x10000000) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
   return concat(new Uint8Array([73, 68, 51, version, 0, 0]), sync(body.length), body, bytes.subarray(offset));
 }
 
 function flac(bytes: Uint8Array, tags: TagEdits): Uint8Array {
   const dropKeys = new Set(textKeys(tags).flatMap((f) => VORBIS[f]));
   // Reject prefixed ID3: leaving conflicting key values in two tag systems is misleading.
-  if (ascii(bytes.subarray(0, 4)) !== 'fLaC') throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+  if (ascii(bytes.subarray(0, 4)) !== 'fLaC') throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
   let p = 4, last = false;
-  while (!last) { if (p + 4 > bytes.length) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.'); last = !!(bytes[p] & 128); const len = bytes[p + 1] * 65536 + bytes[p + 2] * 256 + bytes[p + 3]; p += 4 + len; if (p > bytes.length) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.'); }
+  while (!last) { if (p + 4 > bytes.length) throw new Error('파일 형식을 안전하게 처리할 수 없어요.'); last = !!(bytes[p] & 128); const len = bytes[p + 1] * 65536 + bytes[p + 2] * 256 + bytes[p + 3]; p += 4 + len; if (p > bytes.length) throw new Error('파일 형식을 안전하게 처리할 수 없어요.'); }
   const meta = readFlacMetadata(bytes);
-  if (meta.blocks.some(b => b.type === BLOCK.VORBIS_COMMENT && b.data.length < 8) || meta.blocks.filter(b => b.type === BLOCK.VORBIS_COMMENT).length > 1) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+  if (meta.blocks.some(b => b.type === BLOCK.VORBIS_COMMENT && b.data.length < 8) || meta.blocks.filter(b => b.type === BLOCK.VORBIS_COMMENT).length > 1) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
   const block = meta.blocks.find(b => b.type === BLOCK.VORBIS_COMMENT);
   const comment = block ? unpackVorbisComment(block.data) : { vendor: 'crate reader', fields: [] as [string, string][] };
   const rawFields: Uint8Array[] = [];
   let rawVendor = encoder.encode('crate reader');
   if (block) { // Verify every declared comment before rewriting; malformed input must not lose tags.
     const d = block.data, v = new DataView(d.buffer, d.byteOffset, d.byteLength); let i = 0;
-    const length = () => { if (i + 4 > d.length) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.'); const n = v.getUint32(i, true); i += 4; return n; };
-    const vendorLength = length(); rawVendor = d.slice(i, i + vendorLength); i += vendorLength; if (i > d.length) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.'); const count = length();
-    for (let j = 0; j < count; j++) { const n = length(); const start = i; i += n; if (i > d.length) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.'); rawFields.push(d.slice(start, i)); }
-    if (i !== d.length || comment.fields.length !== count) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+    const length = () => { if (i + 4 > d.length) throw new Error('파일 형식을 안전하게 처리할 수 없어요.'); const n = v.getUint32(i, true); i += 4; return n; };
+    const vendorLength = length(); rawVendor = d.slice(i, i + vendorLength); i += vendorLength; if (i > d.length) throw new Error('파일 형식을 안전하게 처리할 수 없어요.'); const count = length();
+    for (let j = 0; j < count; j++) { const n = length(); const start = i; i += n; if (i > d.length) throw new Error('파일 형식을 안전하게 처리할 수 없어요.'); rawFields.push(d.slice(start, i)); }
+    if (i !== d.length || comment.fields.length !== count) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
   }
   const fields = rawFields.filter(raw => {
     const eq = raw.indexOf(61);
@@ -150,21 +150,21 @@ function chunked(bytes: Uint8Array, kind: 'wav' | 'aiff', tags: TagEdits): Uint8
   const expected = little ? 'RIFF' : 'FORM';
   const form = ascii(bytes.subarray(8, 12));
   if (bytes.length < 12 || ascii(bytes.subarray(0, 4)) !== expected ||
-      (little ? form !== 'WAVE' : !['AIFF', 'AIFC'].includes(form))) throw new Error('지원하지 않는 WAV 또는 AIFF 형식입니다.');
+      (little ? form !== 'WAVE' : !['AIFF', 'AIFC'].includes(form))) throw new Error('지원하지 않는 WAV 또는 AIFF 형식이에요.');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (view.getUint32(4, little) + 8 !== bytes.length) throw new Error('파일 크기 정보가 올바르지 않아 태그를 저장할 수 없습니다.');
+  if (view.getUint32(4, little) + 8 !== bytes.length) throw new Error('파일 크기 정보가 올바르지 않아 태그를 저장할 수 없어요.');
   const chunks: Uint8Array[] = [];
   let offset = 12, oldTag: Uint8Array | undefined;
   while (offset < bytes.length) {
-    if (offset + 8 > bytes.length) throw new Error('파일 청크가 잘렸습니다.');
+    if (offset + 8 > bytes.length) throw new Error('파일 청크가 잘렸어요.');
     const id = ascii(bytes.subarray(offset, offset + 4));
     const length = view.getUint32(offset + 4, little);
     const end = offset + 8 + length + (length & 1);
-    if (end > bytes.length) throw new Error('파일 청크가 잘렸습니다.');
+    if (end > bytes.length) throw new Error('파일 청크가 잘렸어요.');
     if (id.toLowerCase() === 'id3 ') {
-      if (oldTag) throw new Error('ID3 태그가 여러 개여서 안전하게 저장할 수 없습니다.');
+      if (oldTag) throw new Error('ID3 태그가 여러 개여서 안전하게 저장할 수 없어요.');
       oldTag = bytes.slice(offset + 8, offset + 8 + length);
-      if (ascii(oldTag.subarray(0, 3)) !== 'ID3') throw new Error('ID3 태그를 읽을 수 없습니다.');
+      if (ascii(oldTag.subarray(0, 3)) !== 'ID3') throw new Error('ID3 태그를 읽을 수 없어요.');
     } else chunks.push(bytes.slice(offset, end));
     offset = end;
   }
@@ -177,19 +177,19 @@ function chunked(bytes: Uint8Array, kind: 'wav' | 'aiff', tags: TagEdits): Uint8
   new DataView(chunk.buffer).setUint32(4, id3.length, little);
   chunk.set(id3, 8);
   const out = concat(bytes.subarray(0, 12), ...chunks, chunk);
-  if (out.length - 8 > 0xffffffff) throw new Error('파일이 너무 큽니다.');
+  if (out.length - 8 > 0xffffffff) throw new Error('파일이 너무 커요.');
   new DataView(out.buffer).setUint32(4, out.length - 8, little);
   return out;
 }
 
 export function writeAnalysisTags(bytes: Uint8Array, name: string, tags: TagEdits): Uint8Array {
-  if (!tags.key && tags.energy === undefined && !textKeys(tags).length) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
-  if (tags.energy !== undefined && (!Number.isInteger(tags.energy) || tags.energy < 1 || tags.energy > 10)) throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+  if (!tags.key && tags.energy === undefined && !textKeys(tags).length) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
+  if (tags.energy !== undefined && (!Number.isInteger(tags.energy) || tags.energy < 1 || tags.energy > 10)) throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
   if (/\.mp3$/i.test(name)) return mp3(bytes, tags);
   if (/\.flac$/i.test(name)) return flac(bytes, tags);
   if (/\.(wav|wave)$/i.test(name)) return chunked(bytes, 'wav', tags);
   if (/\.(aif|aiff|aifc)$/i.test(name)) return chunked(bytes, 'aiff', tags);
-  throw new Error('파일 형식을 안전하게 처리할 수 없습니다.');
+  throw new Error('파일 형식을 안전하게 처리할 수 없어요.');
 }
 
 /** 분석 결과 → 파일에 쓸 값. 키는 "8A (Am)", 에너지는 1~10 정수 */

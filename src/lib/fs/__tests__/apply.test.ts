@@ -162,7 +162,7 @@ describe('applyRenames', () => {
     const entries = await scanFolder(dir);
     const b = entries.find((e) => e.name === 'b.mp3')!;
     const blocked = await applyRenames(dir, [{ entry: b, to: 'FAIL.mp3' }]);
-    expect(blocked.failed[0].reason).toMatch(/이미 있습니다/);
+    expect(blocked.failed[0].reason).toMatch(/이미 있어요/);
     expect(blocked.journal).toBeUndefined();
 
     const res = await applyRenames(dir, [{ entry: entries[0], to: 'A.mp3' }]);
