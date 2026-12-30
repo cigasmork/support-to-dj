@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { CHECK_ORDER, CHECKS, issueKey, median, runChecks, type CheckId, type Issue, type Severity } from '../lib/gig/checks';
 import { guideFor, storeLinks } from '../lib/gig/guides';
 import { describePlan, mergeExport, planMerge, type MergePlan } from '../lib/gig/merge';
@@ -9,7 +10,10 @@ import { PLATFORM_LABEL, type ParsedLibrary, type Track } from '../lib/library/t
 import { EmptyLibrary, TrackLine } from './common';
 
 const SEVERITY_LABEL: Record<Severity, string> = { critical: '심각', warn: '주의', tidy: '정리', tip: '추천' };
-const PAGE = 30;
+const SEVERITIES: Severity[] = ['critical', 'warn', 'tidy', 'tip'];
+/** 카드를 펼쳤을 때 처음 보여 주는 곡 수. "더 보기"는 MORE씩 늘린다 */
+const PAGE = 10;
+const MORE = 50;
 
 function readScope(): string | null {
   const q = location.hash.split('?')[1];
@@ -30,6 +34,7 @@ export function GigCheckView({
   onClearFixed: (keys: string[]) => void;
 }) {
   const [playlistId, setPlaylistId] = useState<string | null>(readScope);
+  const [severity, setSeverity] = useState<Severity | 'all'>('all');
 
   useEffect(() => {
     history.replaceState(null, '', playlistId ? `#/gig?pl=${encodeURIComponent(playlistId)}` : '#/gig');
@@ -67,7 +72,23 @@ export function GigCheckView({
   }
 
   const scopeName = playlist ? playlist.name : '전체 컬렉션';
-  const shown = report.checks.filter((c) => c.open.length || c.fixed.length);
+  // 심각한 것부터(같은 등급 안에서는 원래 순서)
+  const shown = report.checks
+    .filter((c) => c.open.length || c.fixed.length)
+    .sort((a, b) => SEVERITIES.indexOf(CHECKS[a.id].severity) - SEVERITIES.indexOf(CHECKS[b.id].severity));
+  const perSeverity = SEVERITIES.map((sv) => ({ sv, n: shown.filter((c) => CHECKS[c.id].severity === sv).length })).filter((x) => x.n);
+  // 범위를 바꿔 고른 등급의 항목이 없어지면 전체를 보여 준다
+  const filter = perSeverity.some((x) => x.sv === severity) ? severity : 'all';
+  const visible = filter === 'all' ? shown : shown.filter((c) => CHECKS[c.id].severity === filter);
+  const firstOpen = visible.find((c) => c.open.length)?.id;
+  const jump = (e: React.MouseEvent, id: CheckId) => {
+    e.preventDefault();
+    // 걸러져 안 보이는 항목일 수 있으므로 먼저 전체로 되돌려 그린다
+    if (filter !== 'all' && CHECKS[id].severity !== filter) flushSync(() => setSeverity('all'));
+    const el = document.getElementById(`gig-${id}`);
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const clean = CHECK_ORDER.filter((id) => (!CHECKS[id].playlistOnly || playlist) && !shown.some((c) => c.id === id));
   const fixedHere = issues.filter((i) => fixed.has(issueKey(i))).map(issueKey);
 
@@ -129,11 +150,25 @@ export function GigCheckView({
         </p>
       )}
 
+      {perSeverity.length > 1 && (
+        <section className="match-summary" aria-label="심각도로 거르기">
+          <button className={`match-chip${filter === 'all' ? ' on' : ''}`} aria-pressed={filter === 'all'} onClick={() => setSeverity('all')}>
+            전체 <b className="num">{shown.length}</b>
+          </button>
+          {perSeverity.map(({ sv, n }) => (
+            <button key={sv} className={`match-chip${filter === sv ? ' on' : ''}`} aria-pressed={filter === sv} onClick={() => setSeverity(sv)}>
+              {SEVERITY_LABEL[sv]} <b className="num">{n}</b>
+            </button>
+          ))}
+        </section>
+      )}
+
       <section className="gig-cards">
-        {shown.map((c) => (
+        {visible.map((c) => (
           <CheckCard
-            key={`${playlistId}-${c.id}`}
+            key={`${playlistId}-${filter}-${c.id}`}
             summary={c}
+            startOpen={c.id === firstOpen}
             library={library}
             byId={byId}
             scopeName={scopeName}
@@ -164,14 +199,6 @@ function withObj(word: string): string {
   return `${word}${batchim ? '을' : '를'}`;
 }
 
-function jump(e: React.MouseEvent, id: CheckId) {
-  const el = document.getElementById(`gig-${id}`);
-  if (!el) return;
-  e.preventDefault();
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  if (el instanceof HTMLDetailsElement) el.open = true;
-}
-
 function GigHead() {
   return (
     <section className="kw-head">
@@ -187,6 +214,7 @@ function GigHead() {
 
 function CheckCard({
   summary: c,
+  startOpen,
   library,
   byId,
   scopeName,
@@ -194,6 +222,8 @@ function CheckCard({
   onToggleFixed,
 }: {
   summary: CheckSummary;
+  /** 처음에 펼쳐 둘지. 그 뒤에는 사용자가 여닫은 대로 둔다 */
+  startOpen: boolean;
   library: ParsedLibrary;
   byId: Map<string, Track>;
   scopeName: string;
@@ -201,6 +231,7 @@ function CheckCard({
   onToggleFixed: (key: string) => void;
 }) {
   const meta = CHECKS[c.id];
+  const [open, setOpen] = useState(startOpen);
   const [limit, setLimit] = useState(PAGE);
   const [showFixed, setShowFixed] = useState(false);
   const isDup = c.id === 'duplicate';
@@ -270,7 +301,7 @@ function CheckCard({
   let lastGroup: string | undefined;
 
   return (
-    <details className={`gig-card sev-${meta.severity}`} id={`gig-${c.id}`} open={meta.severity === 'critical' || meta.severity === 'warn'}>
+    <details className={`gig-card sev-${meta.severity}`} id={`gig-${c.id}`} open={open} onToggle={(e) => e.target === e.currentTarget && setOpen(e.currentTarget.open)}>
       <summary>
         <span className={`sev ${meta.severity}`}>{SEVERITY_LABEL[meta.severity]}</span>
         <span className="gig-card-title">{meta.label}</span>
@@ -300,7 +331,7 @@ function CheckCard({
           job={exportJob}
           platform={library.platform}
           disabled={!exportIds.length}
-          label={`${isDup ? `지울 후보 ${exportIds.length}곡` : `${exportIds.length}곡`}을 플레이리스트로:`}
+          label={`${isDup ? `지울 후보 ${exportIds.length}곡` : `${exportIds.length}곡`}을 플레이리스트로`}
         />
         <div className="gig-actions">
           {c.fixed.length > 0 && (
@@ -327,7 +358,7 @@ function CheckCard({
               {mergeSum.otherEdit > 0 && <span className="muted"> 길이가 다른 편집본(Extended 등) {mergeSum.otherEdit}묶음은 큐 위치가 맞지 않아 큐를 옮기지 않아요.</span>}
             </p>
             {mergeSum.groups > 0 && (
-              <ExportButtons job={mergeJob} platform={library.platform} formats={['rekordbox', 'traktor']} label="합친 결과를:" />
+              <ExportButtons job={mergeJob} platform={library.platform} formats={['rekordbox', 'traktor']} label="합친 결과를" />
             )}
           </div>
         )}
@@ -373,8 +404,8 @@ function CheckCard({
           })}
         </ol>
         {rows.length > limit && (
-          <button className="ghost sm" onClick={() => setLimit((l) => l + PAGE * 3)}>
-            {(rows.length - limit).toLocaleString()}개 더 보기
+          <button className="ghost sm" onClick={() => setLimit((l) => l + MORE)}>
+            {Math.min(MORE, rows.length - limit).toLocaleString()}개 더 보기{rows.length - limit > MORE ? ` (남은 ${(rows.length - limit).toLocaleString()}개)` : ''}
           </button>
         )}
       </div>

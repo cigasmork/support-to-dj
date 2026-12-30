@@ -351,7 +351,7 @@ function Detail({
         </div>
       )}
 
-      <ExportButtons job={exportJob} platform={library.platform} disabled={!tracks.length} label="이 크레이트를:" />
+      <ExportButtons job={exportJob} platform={library.platform} disabled={!tracks.length} label="이 크레이트를" />
       <div className="gig-actions">
         {mine ? (
           <button className="ghost sm cr-del" onClick={onDelete}>

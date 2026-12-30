@@ -57,6 +57,7 @@ export function TrackSearch({
       <input
         className="search"
         placeholder={placeholder}
+        aria-label={placeholder}
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
