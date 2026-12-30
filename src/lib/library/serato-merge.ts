@@ -15,20 +15,20 @@ export interface AudioFileRef {
 }
 
 /** 곡 id → 파일. 한 파일은 한 곡에만 */
-export function matchFiles(tracks: Track[], files: AudioFileRef[]): Map<string, AudioFileRef> {
-  const byName = new Map<string, AudioFileRef[]>();
+export function matchFiles<F extends { path: string }>(tracks: Track[], files: F[]): Map<string, F> {
+  const byName = new Map<string, F[]>();
   for (const f of files) {
     const p = parts(f.path);
     const name = p[p.length - 1];
     if (name) (byName.get(name) ?? byName.set(name, []).get(name)!).push(f);
   }
-  const used = new Set<AudioFileRef>();
-  const out = new Map<string, AudioFileRef>();
+  const used = new Set<F>();
+  const out = new Map<string, F>();
   for (const t of tracks) {
     if (!t.location) continue;
     const tp = parts(t.location);
     const cands = (byName.get(tp[tp.length - 1]) ?? []).filter((f) => !used.has(f));
-    let best: AudioFileRef | undefined;
+    let best: F | undefined;
     let bestScore = -1;
     for (const f of cands) {
       const fp = parts(f.path);

@@ -37,8 +37,8 @@ export async function fileKey(file: File): Promise<string> {
   return `${file.size}-${Array.from(d.subarray(0, 12), (b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
-async function browserDecode(buffer: ArrayBuffer): Promise<{ sampleRate: number; channels: Float32Array[] }> {
-  const rate = sniffSampleRate(new Uint8Array(buffer)) ?? 44100;
+/** rate를 주면 그 샘플레이트로 줄여서 푼다 */
+export async function browserDecode(buffer: ArrayBuffer, rate = sniffSampleRate(new Uint8Array(buffer)) ?? 44100): Promise<{ sampleRate: number; channels: Float32Array[] }> {
   const ctx = new OfflineAudioContext(2, 1, rate);
   const ab = await ctx.decodeAudioData(buffer);
   const channels = Array.from({ length: ab.numberOfChannels }, (_, i) => ab.getChannelData(i).slice());
