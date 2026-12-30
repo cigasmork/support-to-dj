@@ -6,7 +6,7 @@
   gap: 20px;
 }
 .kw-head h1 {
-  font-size: clamp(30px, 5vw, 44px);
+  font-size: 28px;
   margin: 6px 0 8px;
 }
 .kw-head p {
@@ -106,7 +106,7 @@
 .seg.cur .seg-key,
 .seg.cur .seg-note,
 .seg.cur .seg-count {
-  fill: #160800;
+  fill: var(--on-acc);
 }
 .seg.pref path {
   stroke-width: 4;

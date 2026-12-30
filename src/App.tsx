@@ -64,6 +64,8 @@ export default function App() {
   const [saved, setSaved] = useState<Saved>();
   const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
   const [forgotten, setForgotten] = useState<Forgotten>();
+  // 라이브러리 화면에서 보고 있는 플레이리스트(null이면 전체). 왼쪽 메뉴에서도 고른다
+  const [playlistId, setPlaylistId] = useState<string | null>(null);
   const [dropHint, setDropHint] = useState(false);
   const intro = useIntroApp();
   // 첫 화면을 그린 뒤 한가할 때 다른 화면 코드도 미리 받아 둔다(탭을 바꿀 때 기다리지 않게)
@@ -103,6 +105,7 @@ export default function App() {
   const run = useCallback(async (inputs: { name: string; buffer: ArrayBuffer }[], persist = true, short = includeShortSaved()) => {
     const names = inputs.map((f) => f.name);
     setState({ status: 'parsing', names });
+    setPlaylistId(null);
     try {
       const { library, ms } = await parseInWorker(inputs, { minDurationSec: short ? 0 : undefined });
       setFixed(new Set());
@@ -183,6 +186,7 @@ export default function App() {
   const reopenSaved = useCallback(async () => {
     const lib = await loadLibrary();
     if (!lib) return setSaved(undefined);
+    setPlaylistId(null);
     setFixed(new Set(await loadFixed()));
     setState({ status: 'done', library: lib.library, names: lib.names, ms: lib.ms, stored: true, savedAt: lib.savedAt });
   }, []);
@@ -194,6 +198,7 @@ export default function App() {
     setForgotten(lib && { lib, fixed: marks, wasOpen: state.status === 'done' });
     setSaved(undefined);
     setFixed(new Set());
+    setPlaylistId(null);
     setState({ status: 'idle' });
   }, [state.status]);
 
@@ -233,9 +238,9 @@ export default function App() {
 
   return (
     <div className="app">
-      <SideNav route={route} trackCount={library?.tracks.length} />
+      <SideNav route={route} trackCount={library?.tracks.length} playlists={library?.playlists} playlistId={playlistId} onPlaylist={setPlaylistId} />
 
-      <div className="page">
+      <div className={`page${route === 'library' && library ? ' wide' : ''}`}>
       <Suspense fallback={<main className="intro"><p className="muted" role="status">화면을 불러오는 중…</p></main>}>
       {route === 'folder' ? (
         <FolderView library={library} />
@@ -262,7 +267,12 @@ export default function App() {
           ms={state.ms}
           savedAt={state.savedAt}
           stored={state.stored}
-          onReset={() => setState({ status: 'idle' })}
+          playlistId={playlistId}
+          onPlaylist={setPlaylistId}
+          onReset={() => {
+            setPlaylistId(null);
+            setState({ status: 'idle' });
+          }}
           onForget={forget}
           onUpdate={updateLibrary}
           includeShort={includeShort}

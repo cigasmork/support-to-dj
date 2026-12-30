@@ -86,7 +86,7 @@
   height: 18px;
   border-radius: 50%;
   background: var(--acc);
-  color: #140700;
+  color: var(--on-acc);
   font-size: 11px;
 }
 .sb-ends {
