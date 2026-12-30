@@ -11,7 +11,6 @@
   .guide-apps button,
   .cr-chip,
   .fw-tabs button,
-  .playlists button,
   .more-items button,
   .toast-x,
   .icon,
@@ -25,6 +24,7 @@
     min-width: 44px;
   }
   a.ghost,
+  a.btn-acc,
   summary.ghost {
     display: inline-flex;
     align-items: center;
@@ -49,19 +49,22 @@
     position: absolute;
     inset: -12px -6px;
   }
+  .browser td {
+    height: 44px;
+  }
   .key-link {
     display: inline-block;
-    padding-block: 12px;
-    margin-block: -12px;
+    padding-block: 13.5px;
+    margin-block: -13.5px;
   }
   /* 글 속 링크는 줄 간격을 바꾸지 않고 누를 수 있는 범위만 넓힌다 */
   .link,
   main p a:not([class]) {
-    padding-block: 14px;
-    margin-block: -14px;
+    padding-block: 15px;
+    margin-block: -15px;
   }
   th > button {
-    padding-block: 14px;
+    padding-block: 15px;
   }
   input[type='checkbox'],
   input[type='radio'] {

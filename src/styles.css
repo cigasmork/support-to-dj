@@ -1,17 +1,22 @@
 :root {
-  --bg: #0c0d0b;
-  --bg2: #141612;
-  --panel: #1a1c18;
-  --line: #2a2d27;
-  --text: #ecebe4;
-  --mute: #8d8f86;
-  --acc: #ff6a2b;
-  --acc-dim: rgba(255, 106, 43, 0.14);
-  --ok: #b7f36b;
-  --warn: #ffcf4a;
-  --bad: #ff5f57;
-  --sans: 'Space Grotesk', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --bg: #17191d;
+  --bg2: #1c1f24;
+  --panel: #21252b;
+  /* 버튼 바탕. 패널 위에서도 버튼으로 보이게 더 밝다 */
+  --ctl: #323842;
+  --side: #1e2126;
+  --line: #333842;
+  --text: #eceef2;
+  --mute: #9aa1ae;
+  --acc: #5b9dff;
+  --on-acc: #07182f;
+  --acc-dim: rgba(91, 157, 255, 0.16);
+  --ok: #7fe0a2;
+  --warn: #ffc83d;
+  --bad: #ff6b66;
+  --sans: 'Pretendard Variable', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  /* 숫자는 따로 고정폭 글꼴을 쓰지 않고 같은 글꼴의 고정폭 숫자로 줄을 맞춘다 */
+  --mono: var(--sans);
   color-scheme: dark;
 }
 
@@ -24,6 +29,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 button {
@@ -38,6 +44,7 @@ button:disabled {
 h1,
 h2 {
   margin: 0;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 .muted {
@@ -48,23 +55,36 @@ h2 {
 }
 
 .app {
-  max-width: 1520px;
-  margin: 0 auto;
   padding: 0 24px 64px;
 }
 .page {
   min-width: 0;
 }
+.page > main {
+  max-width: 1360px;
+}
+.page > .intro {
+  max-width: 760px;
+}
+.page.wide > main {
+  max-width: none;
+}
 @media (min-width: 1180px) {
   .app {
     display: grid;
-    grid-template-columns: 200px minmax(0, 1fr);
-    gap: 32px;
-    padding-bottom: 0;
+    grid-template-columns: 228px minmax(0, 1fr);
+    padding: 0;
   }
   /* 아래 여백을 본문에 둬야 페이지 끝에서도 왼쪽 메뉴가 밀려 올라가지 않는다 */
   .page {
-    padding-bottom: 64px;
+    padding: 0 32px 64px;
+  }
+  .page.wide {
+    padding: 0;
+  }
+  /* 같은 안내가 왼쪽 메뉴 아래에 있다 */
+  .foot {
+    display: none;
   }
 }
 
@@ -89,6 +109,8 @@ h2 {
   left: 0;
   right: 0;
   z-index: 40;
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
   padding: 16px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -108,8 +130,7 @@ h2 {
 .side-nav a {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   min-height: 44px;
   padding: 0 12px;
   border-radius: 10px;
@@ -117,17 +138,41 @@ h2 {
   text-decoration: none;
   font-size: 15px;
 }
+.nav-icon {
+  flex: none;
+  color: var(--acc);
+}
+.side-nav a.on .nav-icon {
+  color: inherit;
+}
+.side-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-path {
+  opacity: 0.65;
+}
+.side-foot {
+  display: none;
+}
 .side-nav a:hover {
   background: var(--panel);
 }
 .side-nav a.on {
-  color: var(--acc);
-  background: var(--acc-dim);
-  font-weight: 600;
+  color: var(--on-acc);
+  background: var(--acc);
+  font-weight: 700;
 }
 .side-count {
+  margin-left: auto;
   font-size: 12px;
   font-weight: 400;
+  color: var(--mute);
+}
+.on > .side-count {
+  color: inherit;
 }
 @media (min-width: 1180px) {
   .side {
@@ -138,13 +183,25 @@ h2 {
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
-    gap: 28px;
-    padding: 28px 16px 24px 0;
+    gap: 16px;
+    padding: 18px 10px;
+    background: var(--side);
     border-bottom: 0;
     border-right: 1px solid var(--line);
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
   }
   .side .brand {
-    padding: 0 12px;
+    padding: 0 10px 6px;
+  }
+  .side-foot {
+    display: block;
+    margin: auto 0 0;
+    padding: 10px 10px 0;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--mute);
   }
   .side-toggle {
     display: none;
@@ -152,10 +209,15 @@ h2 {
   .side-nav {
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 14px;
+  }
+  .side-title {
+    padding-inline: 10px;
   }
   .side-nav a {
-    min-height: 36px;
+    min-height: 32px;
+    padding: 0 10px;
+    border-radius: 7px;
     font-size: 14px;
   }
 }
@@ -166,17 +228,15 @@ h2 {
   background: none;
   border: 0;
   padding: 0;
-  font-family: var(--mono);
-  font-weight: 600;
-  font-size: 15px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -0.02em;
 }
 .brand-dot {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--bg) 0 2px, var(--acc) 3px);
+  background: radial-gradient(circle, var(--bg) 0 3px, var(--acc) 3.5px);
 }
 .foot {
   margin-top: 48px;
@@ -292,8 +352,8 @@ h2 {
   gap: 20px;
 }
 .intro h1 {
-  font-size: clamp(34px, 6vw, 56px);
-  line-height: 1.05;
+  font-size: clamp(28px, 5vw, 36px);
+  line-height: 1.2;
 }
 .lede {
   margin: 0;
@@ -383,9 +443,12 @@ h2 {
 }
 .ghost {
   align-self: flex-start;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--ctl);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-weight: 600;
   padding: 9px 16px;
   font-size: 14px;
 }
@@ -434,51 +497,130 @@ main p a:not([class]) {
   line-height: 1.8;
 }
 
-/* 결과 화면 */
+/* 라이브러리 화면: 위쪽 줄, 안내, 표(또는 통계), 아래쪽 줄 */
 .lib {
-  padding-top: 32px;
+  padding-top: 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
 }
 .lib-head {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
 }
 .lib-head h1 {
-  font-size: clamp(30px, 5vw, 44px);
-  line-height: 1;
-  margin: 6px 0 8px;
+  font-size: 18px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.lib-head p {
+.lib-head .search,
+.lib-pl {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.lib-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+.lib-notes:empty {
+  display: none;
+}
+.lib-none {
+  padding: 24px 20px;
   margin: 0;
 }
-.lib-bar {
+.lib-foot {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 10px 20px;
+  align-items: center;
+  gap: 6px 20px;
+  padding: 12px 0;
+  font-size: 13px;
+  color: var(--mute);
+}
+.lib-src {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1180px) {
+  /* 표만 안에서 스크롤해서 위아래 줄이 늘 보인다 */
+  .lib {
+    height: 100vh;
+    padding-top: 0;
+  }
+  .lib-head {
+    flex-wrap: nowrap;
+    min-height: 60px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .lib-head > :not(h1, .search) {
+    flex: none;
+  }
+  .lib-pl {
+    display: none;
+  }
+  .lib-head .search {
+    flex: 0 1 340px;
+    margin-left: auto;
+  }
+  .lib-notes {
+    flex: none;
+    max-height: 40vh;
+    overflow-y: auto;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .browser,
+  .lib-stats {
+    flex: 1;
+    min-height: 0;
+  }
+  .lib-stats {
+    overflow-y: auto;
+    padding: 20px;
+  }
+  .lib-foot {
+    flex: none;
+    flex-wrap: nowrap;
+    min-height: 38px;
+    padding: 0 20px;
+    background: var(--side);
+    border-top: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .lib-foot .lib-sum {
+    flex-wrap: nowrap;
+  }
+  .lib-src {
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 .seg {
   display: flex;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  padding: 2px;
+  background: var(--ctl);
+  border-radius: 8px;
 }
 .seg button {
   background: none;
   border: 0;
-  border-radius: 999px;
-  padding: 7px 16px;
-  font-size: 14px;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 13px;
   color: var(--mute);
 }
 .seg button.on {
-  background: var(--acc-dim);
-  color: var(--acc);
+  background: #535b68;
+  color: #fff;
   font-weight: 600;
 }
 .lib-sum {
@@ -508,10 +650,7 @@ main p a:not([class]) {
   display: none;
 }
 .eyebrow {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--mute);
 }
 .lib-actions {
@@ -621,49 +760,61 @@ main p a:not([class]) {
   background: hsl(var(--h) 60% 50% / 0.3);
 }
 
-.browser {
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+/* 좁은 화면에서는 페이지가 세로로 스크롤되고 표는 가로로만 움직인다 */
+.browser .table-wrap {
+  overflow-y: hidden;
 }
-.playlists {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  position: sticky;
-  top: 16px;
-  max-height: 70vh;
-  overflow: auto;
+.browser td,
+.browser th {
+  padding-inline: 10px;
 }
-.playlists button {
-  text-align: left;
-  background: none;
-  border: 0;
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 14px;
-  line-height: 1.35;
+.browser td {
+  height: 32px;
+  padding-block: 0;
+  border-bottom: 0;
 }
-.playlists button:hover {
+.browser th {
+  height: 30px;
+  padding-block: 0;
+  z-index: 1;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  font-size: 12px;
+}
+.browser th:last-child {
+  border-right: 0;
+}
+.browser th[aria-sort] {
+  color: var(--text);
+  font-weight: 600;
+}
+.browser tbody tr:nth-child(even) {
+  background: var(--bg2);
+}
+.browser tbody tr:hover {
   background: var(--panel);
 }
-.playlists button.on {
-  background: var(--acc-dim);
-  color: var(--acc);
+.browser td.title {
+  max-width: 300px;
+  font-weight: 600;
 }
-.tracks {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+@media (min-width: 1180px) {
+  .browser .table-wrap {
+    height: 100%;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 0;
+  }
+  .browser :is(th, td):first-child {
+    padding-left: 20px;
+  }
 }
 .search {
   width: 100%;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 11px 14px;
+  border-radius: 8px;
+  padding: 8px 12px;
   font: inherit;
   font-size: 14px;
   color: var(--text);
@@ -671,15 +822,6 @@ main p a:not([class]) {
 .search:focus {
   outline: none;
   border-color: var(--acc);
-}
-/* 자주 보는 폭에서 열이 잘리지 않게 셀 여백을 줄인다 */
-.tracks th,
-.tracks td {
-  padding-left: 7px;
-  padding-right: 7px;
-}
-.tracks td.title {
-  max-width: 240px;
 }
 .table-wrap {
   overflow-x: auto;
@@ -742,20 +884,8 @@ td.warn {
     padding: 0 16px 48px;
   }
   .dist,
-  .browser {
-    grid-template-columns: 1fr;
-  }
   .keybars {
     grid-template-columns: 1fr;
-  }
-  .playlists {
-    position: static;
-    flex-direction: row;
-    overflow-x: auto;
-    max-height: none;
-  }
-  .playlists button {
-    white-space: nowrap;
   }
 }
 
@@ -771,7 +901,7 @@ a.brand {
   gap: 16px;
 }
 .conv-head h1 {
-  font-size: clamp(30px, 5vw, 44px);
+  font-size: 28px;
   margin: 6px 0 8px;
 }
 .conv-head p {
@@ -824,9 +954,10 @@ select,
 }
 .btn-acc {
   background: var(--acc);
-  color: #140700;
+  color: var(--on-acc);
+  text-decoration: none;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   padding: 9px 18px;
   font-weight: 700;
   font-size: 14px;
