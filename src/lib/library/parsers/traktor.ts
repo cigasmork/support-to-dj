@@ -54,7 +54,7 @@ export function parseTraktor(root: XmlNode, opts: ResolvedOptions): ParsedLibrar
   if (!entries.length) {
     throw new LibraryError(
       'empty',
-      'Traktor 파일에 트랙이 없습니다. Track Collection을 우클릭해 Export the Collection으로 내보낸 파일인지 확인해 주세요.',
+      'Traktor 파일에 트랙이 없어요. Track Collection을 우클릭해 Export the Collection으로 내보낸 파일인지 확인해 주세요.',
     );
   }
 
@@ -137,7 +137,7 @@ export function parseTraktor(root: XmlNode, opts: ResolvedOptions): ParsedLibrar
   });
 
   if (!tracks.length) {
-    throw new LibraryError('empty', '곡 길이의 트랙을 찾지 못했습니다. 전체 Track Collection을 내보낸 뒤 다시 시도해 주세요.');
+    throw new LibraryError('empty', '곡 길이의 트랙을 찾지 못했어요. 전체 Track Collection을 내보낸 뒤 다시 시도해 주세요.');
   }
 
   const playlists: Playlist[] = [];

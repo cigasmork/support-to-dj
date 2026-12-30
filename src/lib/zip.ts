@@ -13,7 +13,7 @@ export function makeZip(files: { name: string; data: Uint8Array }[]): Uint8Array
   const entries = files.map((f) => ({ name: enc.encode(f.name), data: f.data, crc: crc32(f.data), offset: 0 }));
   const localSize = entries.reduce((a, e) => a + 30 + e.name.length + e.data.length, 0);
   const centralSize = entries.reduce((a, e) => a + 46 + e.name.length, 0);
-  if (localSize + centralSize + 22 > 0xffffffff) throw new Error('ZIP이 4GB를 넘습니다. 파일을 나눠서 받아 주세요.');
+  if (localSize + centralSize + 22 > 0xffffffff) throw new Error('ZIP이 4GB를 넘어요. 파일을 나눠서 받아 주세요.');
 
   const out = new Uint8Array(localSize + centralSize + 22);
   const dv = new DataView(out.buffer);

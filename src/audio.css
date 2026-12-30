@@ -148,7 +148,7 @@
   margin: 0;
 }
 .au-link a {
-  color: var(--acc);
+  color: var(--text);
 }
 .au-grid {
   display: grid;

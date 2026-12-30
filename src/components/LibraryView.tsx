@@ -145,7 +145,7 @@ export function LibraryView({
           <MoreMenu>
             <button onClick={download}>JSON으로 저장</button>
             {stored && (
-              <button className="danger" onClick={onForget} title="이 브라우저에 저장된 라이브러리와 공연 점검 표시를 지웁니다">
+              <button className="danger" onClick={onForget} title="이 브라우저에 저장된 라이브러리와 공연 점검 표시를 지워요">
                 라이브러리 지우기
               </button>
             )}

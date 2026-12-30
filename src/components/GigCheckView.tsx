@@ -110,8 +110,8 @@ export function GigCheckView({
         </label>
         <p className="muted small">
           {playlist
-            ? '플레이리스트 점검은 핫큐 없음과 BPM 흐름(곡 순서)도 봅니다.'
-            : '공연 직전에는 공연용 플레이리스트 하나만 골라 점검하세요. 핫큐와 곡 순서까지 봅니다.'}
+            ? '플레이리스트 점검은 핫큐 없음과 BPM 흐름(곡 순서)도 봐요.'
+            : '공연 직전에는 공연용 플레이리스트 하나만 골라 점검하세요. 핫큐와 곡 순서까지 봐요.'}
         </p>
       </section>
 
@@ -143,7 +143,7 @@ export function GigCheckView({
 
       {fixedHere.length > 0 && (
         <p className="muted small gig-fixed-note">
-          고쳤음으로 표시한 항목 {fixedHere.length}개는 점수에서 뺐어요. 라이브러리를 다시 넣으면 초기화됩니다.{' '}
+          고쳤음으로 표시한 항목 {fixedHere.length}개는 점수에서 뺐어요. 라이브러리를 다시 넣으면 초기화돼요.{' '}
           <button className="link" onClick={() => onClearFixed(fixedHere)}>
             표시 모두 지우기
           </button>
@@ -206,7 +206,7 @@ function GigHead() {
       <h1>공연 전에 점검하기</h1>
       <p className="muted">
         비트레이트, BPM·키, 중복, 큐를 한 번에 점검하고 고치는 순서와 방법을 알려 드려요. 태그를 직접 고치지는 않고, 고칠 곡을 플레이리스트로 내보내
-        DJ 앱에서 한 번에 고칠 수 있게 합니다.
+        DJ 앱에서 한 번에 고칠 수 있게 해요.
       </p>
     </section>
   );
@@ -354,7 +354,7 @@ function CheckCard({
                     )}{' '}
                     남길 파일로 옮길 수 있어요. 지우기 전에 합친 정보를 DJ 앱으로 가져가세요.
                   </>
-                : '지울 후보에만 있는 큐나 태그가 없어요. 바로 정리해도 됩니다.'}
+                : '지울 후보에만 있는 큐나 태그가 없어요. 바로 정리해도 돼요.'}
               {mergeSum.otherEdit > 0 && <span className="muted"> 길이가 다른 편집본(Extended 등) {mergeSum.otherEdit}묶음은 큐 위치가 맞지 않아 큐를 옮기지 않아요.</span>}
             </p>
             {mergeSum.groups > 0 && (
@@ -394,7 +394,7 @@ function CheckCard({
                     </ul>
                   )}
                   {!(isDup && i.keep) && (
-                    <label className="gig-fix small" title="고쳤으면 체크하세요. 이 브라우저에만 저장됩니다.">
+                    <label className="gig-fix small" title="고쳤으면 체크하세요. 이 브라우저에만 저장돼요.">
                       <input type="checkbox" checked={done} onChange={() => onToggleFixed(k)} /> 고쳤음
                     </label>
                   )}

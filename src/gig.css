@@ -105,7 +105,7 @@
   font-size: 12px;
 }
 .gig-bar:hover .gig-bar-label {
-  color: var(--acc);
+  text-decoration: underline;
 }
 .gig-fixed-note {
   margin: -8px 0 0;
@@ -279,8 +279,9 @@
   gap: 8px;
 }
 .gig-stores a {
-  color: var(--acc);
-  text-decoration: none;
+  color: var(--text);
+  text-decoration-color: var(--mute);
+  text-underline-offset: 3px;
 }
 .gig-stores a:hover {
   text-decoration: underline;

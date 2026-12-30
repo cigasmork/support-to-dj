@@ -105,7 +105,7 @@ export function ConvertView({ library }: { library?: ParsedLibrary }) {
     async (files: File[]) => {
       const audio = files.filter((f) => /\.(wav|wave|flac)$/i.test(f.name));
       const skipped = files.length - audio.length;
-      setNotice(skipped ? `WAV·FLAC이 아닌 파일 ${skipped}개는 건너뛰었습니다.` : undefined);
+      setNotice(skipped ? `WAV·FLAC이 아닌 파일 ${skipped}개는 건너뛰었어요.` : undefined);
       const fresh: Item[] = audio.map((file) => ({ id: `f${++seq.current}`, file, status: 'reading', tags: {} }));
       setItems((list) => [...list, ...fresh]);
       for (const it of fresh) {
@@ -157,7 +157,7 @@ export function ConvertView({ library }: { library?: ParsedLibrary }) {
     if (!file) return;
     const p = await readPicture(file);
     if (!p) {
-      setNotice('커버는 JPEG 또는 PNG만 넣을 수 있습니다.');
+      setNotice('커버는 JPEG 또는 PNG만 넣을 수 있어요.');
       return;
     }
     update(id, (it) => ({
@@ -211,9 +211,9 @@ export function ConvertView({ library }: { library?: ParsedLibrary }) {
         await w.write(it.result!.flac as BlobPart);
         await w.close();
       }
-      setNotice(`${done.length}개 파일을 폴더에 저장했습니다.`);
+      setNotice(`${done.length}개 파일을 폴더에 저장했어요.`);
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setNotice(`저장하지 못했습니다: ${(e as Error).message}`);
+      if ((e as Error).name !== 'AbortError') setNotice(`저장하지 못했어요: ${(e as Error).message}`);
     }
   };
 
@@ -227,14 +227,14 @@ export function ConvertView({ library }: { library?: ParsedLibrary }) {
           <span className="eyebrow">FLAC 변환 · 무손실</span>
           <h1>FLAC으로 바꾸고 태그 넣기</h1>
           <p className="muted">
-            변환한 파일은 다시 풀어서 원본과 샘플 하나하나 비교한 뒤에만 내려받을 수 있습니다. 이미 FLAC인 파일은 오디오를 그대로 두고 태그만 바꿉니다.
+            변환한 파일은 다시 풀어서 원본과 샘플 하나하나 비교한 뒤에만 내려받을 수 있어요. 이미 FLAC인 파일은 오디오를 그대로 두고 태그만 바꿔요.
           </p>
         </div>
       </section>
 
       <div className="drop small-drop" role="button" tabIndex={0} onClick={() => inputRef.current?.click()} onKeyDown={(e) => e.key === 'Enter' && inputRef.current?.click()}>
         <strong>WAV·FLAC 파일을 끌어다 놓거나 눌러서 고르기</strong>
-        <small>여러 개 가능 · JPEG/PNG를 같이 넣으면 모든 곡의 커버 후보가 됩니다{library ? ` · 불러온 라이브러리(${library.tracks.length.toLocaleString()}곡)에서 태그를 찾아 채웁니다` : ''}</small>
+        <small>여러 개 가능 · JPEG/PNG를 같이 넣으면 모든 곡의 커버 후보가 돼요{library ? ` · 불러온 라이브러리(${library.tracks.length.toLocaleString()}곡)에서 태그를 찾아 채워요` : ''}</small>
         <input
           ref={inputRef}
           type="file"

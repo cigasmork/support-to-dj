@@ -222,7 +222,7 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
                   </button>
                 ))}
               </div>
-              <small className="muted">각 곡을 65%씩 재생한다고 가정한 예상 시간입니다.</small>
+              <small className="muted">각 곡을 65%씩 재생한다고 가정한 예상 시간이에요.</small>
             </div>
             <div className="sb-ctl">
               <span>에너지 곡선</span>
@@ -329,10 +329,10 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
             </div>
             <p className="muted small">
               {s.families.length > 1
-                ? `장르 여정: ${s.families.map((f) => FAMILIES[f].label).join(' → ')} 순서로 구간을 나눕니다. 장르가 바뀌는 곳에는 템포가 이어지는 곡을 둡니다.`
+                ? `장르 여정: ${s.families.map((f) => FAMILIES[f].label).join(' → ')} 순서로 구간을 나눠요. 장르가 바뀌는 곳에는 템포가 이어지는 곡을 둬요.`
                 : s.families.length === 1
-                  ? `${FAMILIES[s.families[0]].label}만 씁니다. 하나 더 고르면 장르 여정이 됩니다.`
-                  : '장르를 하나 고르면 그 장르만, 여러 개를 순서대로 고르면 장르 여정이 됩니다.'}
+                  ? `${FAMILIES[s.families[0]].label}만 써요. 하나 더 고르면 장르 여정이 돼요.`
+                  : '장르를 하나 고르면 그 장르만, 여러 개를 순서대로 고르면 장르 여정이 돼요.'}
             </p>
           </section>
 
@@ -383,7 +383,7 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
           <section className="sb-curve">
             <CurveEditor points={s.points} onCommit={(p) => set({ points: p, preset: 'custom' })} dots={dots} segments={segNames} />
             <p className="muted small">
-              선 = 목표 에너지 · 점 = 고른 곡의 실제 에너지(흐린 점은 장르·BPM으로 추정한 값). 큰 점을 위아래로 끌면 곡선이 바뀝니다.
+              선 = 목표 에너지 · 점 = 고른 곡의 실제 에너지(흐린 점은 장르·BPM으로 추정한 값). 큰 점을 위아래로 끌면 곡선이 바뀌어요.
             </p>
           </section>
 
@@ -494,7 +494,7 @@ function Head() {
       <span className="eyebrow">셋 만들기</span>
       <h1>에너지 곡선으로 셋 만들기</h1>
       <p className="muted">
-        길이와 에너지 흐름을 정하면 내 라이브러리에서 키가 맞고 템포가 자연스럽게 이어지는 순서를 찾습니다. 마음에 드는 곡은 고정하고, 나머지는 다시 뽑으세요.
+        길이와 에너지 흐름을 정하면 내 라이브러리에서 키가 맞고 템포가 자연스럽게 이어지는 순서를 찾아요. 마음에 드는 곡은 고정하고, 나머지는 다시 뽑으세요.
       </p>
     </section>
   );

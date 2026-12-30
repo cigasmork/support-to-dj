@@ -13,7 +13,7 @@ export interface Chunk {
 }
 
 export function planChunks(total: number, size: number, overlap: number): Chunk[] {
-  if (overlap >= size) throw new Error('겹침은 조각보다 짧아야 합니다.');
+  if (overlap >= size) throw new Error('겹침은 조각보다 짧아야 해요.');
   const step = size - overlap;
   const out: Chunk[] = [];
   for (let s = 0; s < total; s += step) {

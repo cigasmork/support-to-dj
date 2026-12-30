@@ -48,7 +48,7 @@ export function parseXmlStrict(text: string): XmlNode {
   });
 
   parser.write(text).close();
-  if (!root) throw new Error('XML에 루트 요소가 없습니다.');
+  if (!root) throw new Error('XML에 루트 요소가 없어요.');
   return root;
 }
 
@@ -82,11 +82,11 @@ export function parseXmlLenient(text: string): { root: XmlNode; sanitized: boole
     if (!ROOT_CLOSE.test(text.trimEnd())) {
       throw new LibraryError(
         'truncated',
-        '파일이 중간에 잘린 것 같습니다. iCloud·Dropbox 같은 동기화 폴더에 있다면 다운로드가 끝난 뒤 다시 내보내서 시도해 주세요.',
+        '파일이 중간에 잘린 것 같아요. iCloud·Dropbox 같은 동기화 폴더에 있다면 다운로드가 끝난 뒤 다시 내보내서 시도해 주세요.',
       );
     }
     const detail = err instanceof Error ? err.message.split('\n')[0].slice(0, 120) : '';
-    throw new LibraryError('malformed', `파일을 읽을 수 없습니다. 다시 내보낸 뒤 시도해 주세요. (${detail})`);
+    throw new LibraryError('malformed', `파일을 읽을 수 없어요. 다시 내보낸 뒤 시도해 주세요. (${detail})`);
   }
 }
 

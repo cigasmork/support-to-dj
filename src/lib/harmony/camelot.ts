@@ -19,13 +19,13 @@ export interface MoveInfo {
 }
 
 export const MOVES: Record<MoveId, MoveInfo> = {
-  same: { id: 'same', label: '같은 키', feel: '가장 안전합니다.', technique: 'blend', cost: 0 },
-  up1: { id: 'up1', label: '+1', feel: '살짝 올라갑니다.', technique: 'blend', cost: 0 },
-  down1: { id: 'down1', label: '−1', feel: '살짝 차분해집니다.', technique: 'blend', cost: 0 },
-  mode: { id: 'mode', label: '장↔단 전환', feel: '같은 음, 밝기만 바뀝니다.', technique: 'blend', cost: 0.5 },
-  diagonal: { id: 'diagonal', label: '대각선', feel: '색이 부드럽게 바뀝니다.', technique: 'blend', cost: 1.5 },
-  up2: { id: 'up2', label: '+2', feel: '확실히 올라갑니다. 짧게 섞으세요.', technique: 'quick', cost: 1.2 },
-  down2: { id: 'down2', label: '−2', feel: '확실히 내려갑니다. 짧게 섞으세요.', technique: 'quick', cost: 1.5 },
+  same: { id: 'same', label: '같은 키', feel: '가장 안전해요.', technique: 'blend', cost: 0 },
+  up1: { id: 'up1', label: '+1', feel: '살짝 올라가요.', technique: 'blend', cost: 0 },
+  down1: { id: 'down1', label: '−1', feel: '살짝 차분해져요.', technique: 'blend', cost: 0 },
+  mode: { id: 'mode', label: '장↔단 전환', feel: '같은 음, 밝기만 바뀌어요.', technique: 'blend', cost: 0.5 },
+  diagonal: { id: 'diagonal', label: '대각선', feel: '색이 부드럽게 바뀌어요.', technique: 'blend', cost: 1.5 },
+  up2: { id: 'up2', label: '+2', feel: '확실히 올라가요. 짧게 섞으세요.', technique: 'quick', cost: 1.2 },
+  down2: { id: 'down2', label: '−2', feel: '확실히 내려가요. 짧게 섞으세요.', technique: 'quick', cost: 1.5 },
   up7: { id: 'up7', label: '+7 (반음 위)', feel: '큰 상승. 멜로디가 부딪히니 빨리 넘기세요.', technique: 'quick', cost: 2 },
   opposite: { id: 'opposite', label: '반대편 (+6)', feel: '리셋. 섞지 말고 1박에 컷하세요.', technique: 'cut', cost: 6 },
   clash: { id: 'clash', label: '키 충돌', feel: '겹치면 불협화음. 겹치는 시간을 아주 짧게.', technique: 'cut', cost: 7 },

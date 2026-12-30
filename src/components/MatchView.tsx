@@ -144,7 +144,7 @@ export function MatchView({ library, onLoadSample }: { library: ParsedLibrary | 
           onChange={(e) => setText(e.target.value)}
           rows={8}
           spellCheck={false}
-          placeholder={'한 줄에 한 곡씩. 예)\n1. Bicep - Glue\n[00:12:30] Peggy Gou – Starry Night (Extended Mix) [Label]\nStrings of Life by Rhythim Is Rhythim\n\nm3u, CSV(아티스트·제목 열)도 그대로 붙여 넣으면 됩니다.'}
+          placeholder={'한 줄에 한 곡씩. 예)\n1. Bicep - Glue\n[00:12:30] Peggy Gou – Starry Night (Extended Mix) [Label]\nStrings of Life by Rhythim Is Rhythim\n\nm3u, CSV(아티스트·제목 열)도 그대로 붙여 넣으면 돼요.'}
         />
         <div className="match-input-actions">
           <button className="ghost sm" onClick={() => fileRef.current?.click()}>

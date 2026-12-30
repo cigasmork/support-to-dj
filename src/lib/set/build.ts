@@ -177,7 +177,7 @@ function buildSetAttempt(all: Track[], opts: BuildOptions, countOverride?: numbe
     warnings: [msg],
     ms: Math.round(performance.now() - t0),
   });
-  if (pool.length < 2) return empty('조건에 맞는 곡(BPM·키가 있는 곡)이 2곡보다 적어서 셋을 만들 수 없습니다.');
+  if (pool.length < 2) return empty('조건에 맞는 곡(BPM·키가 있는 곡)이 2곡보다 적어서 셋을 만들 수 없어요.');
 
   const famOf = pool.map((t) => genreFamily(t.genre)?.id);
   const energyOf = pool.map((t) => energies.get(t.id) ?? { value: 5, estimated: true });
@@ -191,7 +191,7 @@ function buildSetAttempt(all: Track[], opts: BuildOptions, countOverride?: numbe
   n = Math.max(3, Math.min(80, n));
   const distinctSongs = new Set(songOf).size;
   if (n > distinctSongs) {
-    warnings.push(`조건에 맞는 곡이 ${distinctSongs}곡뿐이라 ${n}곡 대신 ${distinctSongs}곡으로 만들었습니다.`);
+    warnings.push(`조건에 맞는 곡이 ${distinctSongs}곡뿐이라 ${n}곡 대신 ${distinctSongs}곡으로 만들었어요.`);
     n = distinctSongs;
   }
 
@@ -209,7 +209,7 @@ function buildSetAttempt(all: Track[], opts: BuildOptions, countOverride?: numbe
     if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
       lo = 120;
       hi = 128;
-      warnings.push(`"${fams[s]}" 장르 곡이 없어서 그 구간은 다른 장르 곡으로 채울 수 있습니다.`);
+      warnings.push(`"${fams[s]}" 장르 곡이 없어서 그 구간은 다른 장르 곡으로 채울 수 있어요.`);
     }
     if (hi < lo + 2) hi = lo + 2;
     bpmRanges.push([lo, hi]);
@@ -236,7 +236,7 @@ function buildSetAttempt(all: Track[], opts: BuildOptions, countOverride?: numbe
     if (!(pos >= 0 && pos < n)) continue;
     const j = idxById.get(id);
     if (j === undefined) {
-      warnings.push('고정한 곡 하나가 BPM·키가 없거나 제외돼 있어서 고정을 풀었습니다.');
+      warnings.push('고정한 곡 하나가 BPM·키가 없거나 제외돼 있어서 고정을 풀었어요.');
       continue;
     }
     lockAt.set(pos, j);
@@ -307,7 +307,7 @@ function buildSetAttempt(all: Track[], opts: BuildOptions, countOverride?: numbe
       ex = expand(pool.map((_, j) => j).filter((j) => Number.isFinite(row[j]) && !lockedIdx.has(j)));
     }
     if (!ex.length) {
-      warnings.push(`${i + 1}번째 자리에 넣을 곡이 없어서 ${i}곡에서 멈췄습니다.`);
+      warnings.push(`${i + 1}번째 자리에 넣을 곡이 없어서 ${i}곡에서 멈췄어요.`);
       break;
     }
     ex.sort((a, b) => a.total - b.total);
@@ -349,11 +349,11 @@ function buildSetAttempt(all: Track[], opts: BuildOptions, countOverride?: numbe
   const energyError = slots.length ? slots.reduce((s, x) => s + Math.abs(x.energy.value - x.target.energy), 0) / slots.length : 0;
   const estimatedEnergy = slots.filter((s) => s.energy.estimated).length;
   if (slots.length && estimatedEnergy / slots.length > 0.5) {
-    warnings.push('에너지 값 대부분이 장르·BPM으로 추정한 값이라 곡선과 실제 느낌이 다를 수 있습니다. 코멘트에 "Energy 7"처럼 태그하면 정확해집니다.');
+    warnings.push('에너지 값 대부분이 장르·BPM으로 추정한 값이라 곡선과 실제 느낌이 다를 수 있어요. 코멘트에 "Energy 7"처럼 태그하면 정확해져요.');
   }
   const totalSec = slots.reduce((s, x) => s + (x.track.durationSec ?? avgTrackSec) * playRatio, 0);
   if (slots.length && Math.abs(totalSec - opts.minutes * 60) > opts.minutes * 60 * 0.1) {
-    warnings.push('예상 재생 시간이 목표보다 10% 이상 차이 납니다. 실제 시간은 곡 길이와 믹스 방식에 따라 달라집니다.');
+    warnings.push('예상 재생 시간이 목표보다 10% 이상 차이 나요. 실제 시간은 곡 길이와 믹스 방식에 따라 달라져요.');
   }
 
   return {

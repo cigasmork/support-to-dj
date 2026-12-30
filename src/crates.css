@@ -152,7 +152,7 @@
   border-bottom-color: var(--acc);
 }
 .cr-count {
-  color: var(--acc);
+  color: var(--mute);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -269,7 +269,7 @@
   width: 90px;
 }
 .cr-add select {
-  color: var(--acc);
+  color: var(--text);
 }
 .cr-del:hover:not(:disabled) {
   border-color: var(--bad);

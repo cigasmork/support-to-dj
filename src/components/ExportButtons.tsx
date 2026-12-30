@@ -94,7 +94,7 @@ export function ExportButtons({
               <b>{result.file.fileName}</b> · {result.file.written}곡{result.file.skippedNoLocation ? ` (경로 없는 ${result.file.skippedNoLocation}곡 제외)` : ''}. {result.file.howTo}
             </p>
             {result.file.warn && <p className="xp-warn">{result.file.warn}</p>}
-            {result.format === 'traktor' && <p className="xp-warn">가변 BPM 비트그리드는 위치별 BPM이 보존되지 않을 수 있습니다. Traktor에서 첫 박과 전체 그리드를 확인하세요.</p>}
+            {result.format === 'traktor' && <p className="xp-warn">가변 BPM 비트그리드는 위치별 BPM이 보존되지 않을 수 있어요. Traktor에서 첫 박과 전체 그리드를 확인하세요.</p>}
             {result.format === 'traktor' && !!result.file.defaultVolume && (
               <p className="xp-vol">
                 macOS 디스크 이름을 "{volume}"(으)로 썼어요({result.file.defaultVolume}곡). Traktor가 곡을 못 찾으면 디스크 이름을 고쳐 다시 받으세요:{' '}

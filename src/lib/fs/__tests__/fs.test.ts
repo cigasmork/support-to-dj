@@ -66,7 +66,7 @@ describe('reviewPlan', () => {
       { kind: 'rename', path: 'B/clip.m4a', to: 'clip.m4a' },
     ]);
     expect(r.map((x) => x.status)).toEqual(['blocked', 'blocked', 'unchanged']);
-    expect(r[0].problems.join()).toMatch(/이미 있습니다/);
+    expect(r[0].problems.join()).toMatch(/이미 있어요/);
 
     const caseOnly = review([{ kind: 'rename', path: 'A/two.mp3', to: 'Two.MP3' }]);
     expect(caseOnly[0].status).toBe('ready');

@@ -20,7 +20,7 @@ export function isAiff(b: Uint8Array): boolean {
 }
 
 export function decodeAiff(bytes: Uint8Array): Pcm {
-  if (!isAiff(bytes)) throw new AudioFileError('AIFF 파일이 아닙니다.');
+  if (!isAiff(bytes)) throw new AudioFileError('AIFF 파일이 아니에요.');
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const aifc = fourcc(bytes, 8) === 'AIFC';
   let channels = 0;
@@ -42,15 +42,15 @@ export function decodeAiff(bytes: Uint8Array): Pcm {
       if (aifc) {
         const comp = fourcc(bytes, body + 18);
         if (comp === 'sowt') little = true;
-        else if (comp !== 'NONE' && comp !== 'twos') throw new AudioFileError(`압축된 AIFF-C(${comp})는 읽을 수 없습니다.`);
+        else if (comp !== 'NONE' && comp !== 'twos') throw new AudioFileError(`압축된 AIFF-C(${comp})는 읽을 수 없어요.`);
       }
     } else if (id === 'SSND') {
       dataStart = body + 8 + dv.getUint32(body);
     }
     o = body + size + (size & 1);
   }
-  if (!channels || !bits || !rate || dataStart < 0) throw new AudioFileError('AIFF 헤더(COMM/SSND)를 읽지 못했습니다.');
-  if (bits > 32) throw new AudioFileError(`${bits}비트 AIFF는 지원하지 않습니다.`);
+  if (!channels || !bits || !rate || dataStart < 0) throw new AudioFileError('AIFF 헤더(COMM/SSND)를 읽지 못했어요.');
+  if (bits > 32) throw new AudioFileError(`${bits}비트 AIFF는 지원하지 않아요.`);
   const bps = Math.ceil(bits / 8);
   frames = Math.min(frames, Math.floor((bytes.length - dataStart) / (bps * channels)));
   const out = Array.from({ length: channels }, () => new Int32Array(frames));

@@ -51,7 +51,7 @@ export function canWriteFolders(w: unknown = globalThis): boolean {
 /** 폴더 선택 창을 띄운다. 사용자가 취소하면 undefined. 버튼 클릭 안에서 불러야 한다. */
 export async function pickFolder(): Promise<DirHandleLike | undefined> {
   const w = globalThis as unknown as PickerWindow;
-  if (!w.showDirectoryPicker) throw new Error('이 브라우저는 폴더에 직접 쓰기를 지원하지 않습니다. Chrome이나 Edge를 써 주세요.');
+  if (!w.showDirectoryPicker) throw new Error('이 브라우저는 폴더에 직접 쓰기를 지원하지 않아요. Chrome이나 Edge를 써 주세요.');
   try {
     return await w.showDirectoryPicker({ id: 'crate-reader-music', mode: 'readwrite', startIn: 'music' });
   } catch (e) {

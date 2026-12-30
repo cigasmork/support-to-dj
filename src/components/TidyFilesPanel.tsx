@@ -72,7 +72,7 @@ export function TidyFilesPanel({ resetKey, dir, entries, targets, onApplied }: {
 
   const apply = async () => {
     setConfirming(false); setReport(undefined); setError('');
-    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못해 적용하지 않았습니다.'); return; }
+    if (!(await ensurePermission(dir, 'readwrite'))) { setError('쓰기 권한을 받지 못해 적용하지 않았어요.'); return; }
     const entryOf = new Map(entries.map((e) => [e.path, e]));
     const work = ready.flatMap((r) => {
       const entry = entryOf.get(r.change.path);
@@ -83,12 +83,12 @@ export function TidyFilesPanel({ resetKey, dir, entries, targets, onApplied }: {
       const res = await applyTagChanges(dir, work, { backup, onProgress: (d, t) => setBusy(`쓰는 중… ${d}/${t}`) });
       if (res.journal) await saveJournal(res.journal);
       setReport({
-        ok: `${res.done.length}곡의 태그를 정리했습니다.${res.journal ? ` 원본은 ${BACKUP_DIR}/${res.journal.id} 폴더에 백업했고, 아래 "적용 기록"에서 되돌릴 수 있어요.` : ' 백업 없이 썼습니다.'}`,
+        ok: `${res.done.length}곡의 태그를 정리했어요.${res.journal ? ` 원본은 ${BACKUP_DIR}/${res.journal.id} 폴더에 백업했고, 아래 "적용 기록"에서 되돌릴 수 있어요.` : ' 백업 없이 썼어요.'}`,
         problems: res.failed.map((f) => `${f.path}: ${f.reason}`),
       });
       await onApplied();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '적용하지 못했습니다.');
+      setError(e instanceof Error ? e.message : '적용하지 못했어요.');
     } finally { setBusy(undefined); }
   };
 
@@ -97,11 +97,11 @@ export function TidyFilesPanel({ resetKey, dir, entries, targets, onApplied }: {
 
   return <div className="fw-preview">
     <h3>태그 정리 결과를 파일에 쓰기</h3>
-    <p className="small muted">{targets.length ? `목록에서 고른 ${targets.length.toLocaleString()}곡` : `폴더 전체 ${entries.length.toLocaleString()}곡`}의 제목·아티스트·앨범·장르·레이블·리믹서·코멘트 태그를 "태그 정리"와 같은 규칙으로 고칩니다. 키·BPM·커버·다른 태그와 오디오는 그대로 둡니다.</p>
+    <p className="small muted">{targets.length ? `목록에서 고른 ${targets.length.toLocaleString()}곡` : `폴더 전체 ${entries.length.toLocaleString()}곡`}의 제목·아티스트·앨범·장르·레이블·리믹서·코멘트 태그를 "태그 정리"와 같은 규칙으로 고쳐요. 키·BPM·커버·다른 태그와 오디오는 그대로 둬요.</p>
     <div className="fw-rules small">
       {RULES_FOR_FILES.map((r) => <label key={r} title={RULES[r].desc}><input type="checkbox" checked={rules.has(r)} onChange={(e) => toggleRule(r, e.target.checked)} /> {RULES[r].label}</label>)}
     </div>
-    <p className="small muted">파일에는 "믹스" 칸이 없어서 제목에서 믹스를 떼는 규칙은 쓰지 않아요. 장르 통일은 이 폴더에서 가장 많이 쓴 표기로 맞춥니다.</p>
+    <p className="small muted">파일에는 "믹스" 칸이 없어서 제목에서 믹스를 떼는 규칙은 쓰지 않아요. 장르 통일은 이 폴더에서 가장 많이 쓴 표기로 맞춰요.</p>
     <div className="fw-actions">
       <button className="btn-acc" onClick={read} disabled={!!reading || !!busy}>{loaded ? '태그 다시 읽기' : '태그 읽고 정리안 만들기'}</button>
     </div>
@@ -136,16 +136,16 @@ export function TidyFilesPanel({ resetKey, dir, entries, targets, onApplied }: {
             ];
           })}</tbody>
         </table>
-        {byFile.length > SHOW && <p className="small muted">{byFile.length.toLocaleString()}곡 중 처음 {SHOW}곡만 보여 줍니다. 적용은 체크된 전체에 됩니다.</p>}
+        {byFile.length > SHOW && <p className="small muted">{byFile.length.toLocaleString()}곡 중 처음 {SHOW}곡만 보여 줘요. 적용은 체크된 전체에 돼요.</p>}
         {!confirming ? <div className="fw-actions">
           <button className="btn-acc" onClick={() => setConfirming(true)} disabled={!ready.length || !!busy}>원본에 적용 ({ready.length}곡)</button>
           <label className="small"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} /> 쓰기 전에 원본 백업(되돌리기 가능)</label>
         </div> : <div className="fw-confirm" role="alertdialog" aria-label="적용 확인">
-          <p><b>{ready.length}곡</b>의 원본 파일 태그를 고칩니다. 체크한 칸만 바꾸고, 오디오와 다른 태그는 그대로 둡니다.</p>
+          <p><b>{ready.length}곡</b>의 원본 파일 태그를 고쳐요. 체크한 칸만 바꾸고, 오디오와 다른 태그는 그대로 둬요.</p>
           <p className="small">{backup
-            ? <>원본은 먼저 <b>{dir.name}/{BACKUP_DIR}</b> 폴더에 복사해 둡니다(곡 크기만큼 공간이 더 듭니다).</>
-            : <span className="warn">백업 없이 씁니다. 되돌릴 수 없어요.</span>}</p>
-          <p className="small muted">DJ 앱에 이미 등록된 곡은 앱에서 태그를 다시 읽어야 바뀐 값이 보입니다(Rekordbox "태그 정보 다시 불러오기", Traktor "Read Tags From File"). 라이브러리 쪽만 고치려면 "태그 정리" 화면의 XML 내보내기를 쓰세요.</p>
+            ? <>원본은 먼저 <b>{dir.name}/{BACKUP_DIR}</b> 폴더에 복사해 둬요(곡 크기만큼 공간이 더 들어요).</>
+            : <span className="warn">백업 없이 써요. 되돌릴 수 없어요.</span>}</p>
+          <p className="small muted">DJ 앱에 이미 등록된 곡은 앱에서 태그를 다시 읽어야 바뀐 값이 보여요(Rekordbox "태그 정보 다시 불러오기", Traktor "Read Tags From File"). 라이브러리 쪽만 고치려면 "태그 정리" 화면의 XML 내보내기를 쓰세요.</p>
           <div className="fw-actions">
             <button className="btn-acc" onClick={apply}>적용하기</button>
             <button className="ghost" onClick={() => setConfirming(false)}>취소</button>

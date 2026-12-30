@@ -42,7 +42,7 @@ export function parseRekordbox(root: XmlNode, opts: ResolvedOptions): ParsedLibr
   if (!trackNodes.length) {
     throw new LibraryError(
       'empty',
-      'Rekordbox 파일에 트랙이 없습니다. Rekordbox에서 File › Export Collection in xml format으로 내보낸 파일인지 확인해 주세요.',
+      'Rekordbox 파일에 트랙이 없어요. Rekordbox에서 File › Export Collection in xml format으로 내보낸 파일인지 확인해 주세요.',
     );
   }
 
@@ -133,7 +133,7 @@ export function parseRekordbox(root: XmlNode, opts: ResolvedOptions): ParsedLibr
   if (!tracks.length) {
     throw new LibraryError(
       'empty',
-      'Rekordbox 기본 데모 트랙과 샘플만 들어 있습니다. 전체 컬렉션을 내보낸 뒤 다시 시도해 주세요.',
+      'Rekordbox 기본 데모 트랙과 샘플만 들어 있어요. 전체 컬렉션을 내보낸 뒤 다시 시도해 주세요.',
     );
   }
 

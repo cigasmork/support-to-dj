@@ -25,7 +25,7 @@ scope.onmessage = (e) => {
     scope.postMessage(
       err instanceof LibraryError
         ? { ok: false, code: err.code, message: err.message }
-        : { ok: false, code: 'internal', message: `읽는 중 오류가 났습니다: ${err instanceof Error ? err.message : String(err)}` },
+        : { ok: false, code: 'internal', message: `읽는 중 오류가 났어요: ${err instanceof Error ? err.message : String(err)}` },
     );
   }
 };

@@ -30,7 +30,7 @@ const r = (b: number) => Math.round(b);
 export function describeTransition(a: Track, b: Track): Transition {
   let tempo: TempoKind = 'blend';
   let diffPct = 0;
-  let tempoText = 'BPM 정보가 없어서 템포 안내를 할 수 없습니다.';
+  let tempoText = 'BPM 정보가 없어서 템포 안내를 할 수 없어요.';
   if (a.bpm && b.bpm) {
     const fit = tempoFit(b.bpm, a.bpm);
     diffPct = fit.diffPct;
@@ -42,7 +42,7 @@ export function describeTransition(a: Track, b: Track): Transition {
       tempoText = `${A} → ${B} BPM. 템포를 맞추고 평소처럼 섞으세요.`;
     } else if (pct <= 6) {
       tempo = fit.ratio === 2 ? 'double' : 'half';
-      tempoText = `${A} → ${B} BPM은 같은 박입니다. 템포는 그대로 두고 비트만 맞춰 섞으세요.`;
+      tempoText = `${A} → ${B} BPM은 같은 박이에요. 템포는 그대로 두고 비트만 맞춰 섞으세요.`;
     } else if (pct <= 25) {
       tempo = 'ride';
       const bars = pct > 16 ? 16 : 8;
@@ -51,12 +51,12 @@ export function describeTransition(a: Track, b: Track): Transition {
         (pct > 10 ? ' 피치 범위를 넓게(±16%) 해 두세요.' : '');
     } else {
       tempo = 'echo';
-      tempoText = `${A} → ${B} BPM(${pct.toFixed(0)}%)은 템포 차이가 커서 이어 탈 수 없습니다. 앞 곡을 에코로 빼고 다음 곡을 1박에 깔끔하게 넣으세요.`;
+      tempoText = `${A} → ${B} BPM(${pct.toFixed(0)}%)은 템포 차이가 커서 이어 탈 수 없어요. 앞 곡을 에코로 빼고 다음 곡을 1박에 깔끔하게 넣으세요.`;
     }
   }
 
   const move = relation(a.camelot, b.camelot);
-  let keyText = '키 정보가 없습니다.';
+  let keyText = '키 정보가 없어요.';
   if (move) {
     keyText =
       move.id === 'clash'

@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DropZone } from './components/DropZone';
+import { IntroGuide, useIntroApp } from './components/IntroGuide';
 import { SideNav, type Route } from './components/SideNav';
 import { lazyView, preloadWhenIdle } from './lib/lazy-view';
 import { parseInWorker } from './lib/library/client';
@@ -64,6 +65,7 @@ export default function App() {
   const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
   const [forgotten, setForgotten] = useState<Forgotten>();
   const [dropHint, setDropHint] = useState(false);
+  const intro = useIntroApp();
   // 첫 화면을 그린 뒤 한가할 때 다른 화면 코드도 미리 받아 둔다(탭을 바꿀 때 기다리지 않게)
   useEffect(() => { preloadWhenIdle(VIEWS); }, []);
 
@@ -270,15 +272,8 @@ export default function App() {
         <main className="intro">
           <h1>DJ 라이브러리를 넣어 보세요</h1>
           <p className="lede">
-            Rekordbox · Traktor · VirtualDJ · Serato · Apple Music 라이브러리 파일에서 BPM, 키, 큐 포인트, 플레이리스트를 한 번에 읽습니다.
+            Rekordbox · Traktor · VirtualDJ · Serato · Apple Music 라이브러리 파일에서 BPM, 키, 큐 포인트, 플레이리스트를 한 번에 읽어요.
           </p>
-          <DropZone onFiles={onFiles} busy={state.status === 'parsing'} />
-          {state.status === 'parsing' && <p className="status">읽는 중… {state.names.join(', ')}</p>}
-          {state.status === 'error' && (
-            <p className="status error" role="alert">
-              {state.message}
-            </p>
-          )}
           {saved && state.status !== 'parsing' && (
             <div className="saved-row">
               <button className="ghost" onClick={reopenSaved}>
@@ -289,10 +284,17 @@ export default function App() {
               </button>
             </div>
           )}
+          <IntroGuide app={intro.app} onPick={intro.pick} />
+          <DropZone onFiles={onFiles} busy={state.status === 'parsing'} files={intro.file} />
+          {state.status === 'parsing' && <p className="status">읽는 중… {state.names.join(', ')}</p>}
+          {state.status === 'error' && (
+            <p className="status error" role="alert">
+              {state.message}
+            </p>
+          )}
           <button className="ghost" onClick={onSample} disabled={state.status === 'parsing'}>
             파일이 없으면 예시 라이브러리로 보기 →
           </button>
-          <ExportGuide />
         </main>
       )}
       </Suspense>
@@ -324,28 +326,5 @@ export default function App() {
         )}
       </div>
     </div>
-  );
-}
-
-function ExportGuide() {
-  const rows: [string, string][] = [
-    ['Rekordbox', 'File › Export Collection in xml format → 저장한 .xml 파일'],
-    ['Traktor', 'Track Collection 우클릭 › Export the Collection → collection.nml'],
-    ['VirtualDJ', '문서/VirtualDJ 폴더의 database.xml'],
-    ['Serato', '음악/_Serato_ 폴더의 "database V2" (크레이트 Subcrates/*.crate 를 같이 넣으면 플레이리스트도 읽음)'],
-    ['Apple Music', '파일 › 보관함 › 보관함 내보내기 → Library.xml'],
-  ];
-  return (
-    <section className="guide">
-      <h2>라이브러리 파일 꺼내는 법</h2>
-      <dl>
-        {rows.map(([app, how]) => (
-          <div key={app}>
-            <dt>{app}</dt>
-            <dd>{how}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }

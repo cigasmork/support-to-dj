@@ -690,7 +690,7 @@ function TagBatchDownload({ items, weights }: { items: AudioItem[]; weights: Ene
       for (const item of items) {
         const tags = tagsFor(item, weights);
         if (!tagSupported(item.file.name) || (!tags.key && tags.energy === undefined)) {
-          failures.push(`${item.file.name}: 지원하지 않거나 저장할 분석 결과가 없습니다.`); continue;
+          failures.push(`${item.file.name}: 지원하지 않거나 저장할 분석 결과가 없어요.`); continue;
         }
         try {
           const data = writeAnalysisTags(new Uint8Array(await item.file.arrayBuffer()), item.file.name, tags);
@@ -704,7 +704,7 @@ function TagBatchDownload({ items, weights }: { items: AudioItem[]; weights: Ene
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
       setStatus(`${files.length}곡 저장${failures.length ? ` · ${failures.length}곡 제외: ${failures.join(' / ')}` : ''}`);
-    } catch (e) { setStatus(e instanceof Error ? e.message : 'ZIP을 만들지 못했습니다.'); }
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'ZIP을 만들지 못했어요.'); }
     finally { setBusy(false); }
   };
   return <div className="au-fill"><button className="ghost sm" onClick={save} disabled={busy || !items.length}>{busy ? '태그 사본 준비 중…' : '분석한 곡 태그 사본 ZIP'}</button>{status && <span className="small" role="status">{status}</span>}</div>;
@@ -723,14 +723,14 @@ function TagDownload({ item, weights }: { item: AudioItem; weights: EnergyWeight
       const url = URL.createObjectURL(new Blob([data as BlobPart], { type: item.file.type || 'application/octet-stream' }));
       const a = document.createElement('a'); a.href = url; a.download = item.file.name.replace(/(\.[^.]+)$/, ' - tagged$1'); a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (e) { setError(e instanceof Error ? e.message : '태그 저장에 실패했습니다.'); }
+    } catch (e) { setError(e instanceof Error ? e.message : '태그 저장에 실패했어요.'); }
     finally { setBusy(false); }
   };
   return <div className="au-card">
     <b>분석 결과를 파일 태그로 저장</b>
-    <p className="small muted">키 {tags.key ?? '없음'} · 에너지 {energy ?? '없음'} (1~10, 추정). MP3·FLAC·WAV·AIFF 사본을 내려받습니다. 기존 키와 ENERGY 태그는 분석 결과로 바뀌며 원본은 그대로 유지됩니다. ENERGY는 사용자 태그여서 DJ 앱마다 표시 여부가 다릅니다. 앱에 이미 등록된 곡은 태그를 새로 읽거나 다시 가져와야 할 수 있습니다.</p>
+    <p className="small muted">키 {tags.key ?? '없음'} · 에너지 {energy ?? '없음'} (1~10, 추정). MP3·FLAC·WAV·AIFF 사본을 내려받아요. 기존 키와 ENERGY 태그는 분석 결과로 바뀌며 원본은 그대로 유지돼요. ENERGY는 사용자 태그여서 DJ 앱마다 표시 여부가 달라요. 앱에 이미 등록된 곡은 태그를 새로 읽거나 다시 가져와야 할 수 있어요.</p>
     <button className="ghost sm" onClick={save} disabled={!supported || busy || (!tags.key && energy === undefined)}>{busy ? '파일 준비 중…' : '태그를 넣은 사본 다운로드'}</button>
-    {!supported && <span className="small muted"> MP3·FLAC·WAV·AIFF만 지원합니다.</span>}
+    {!supported && <span className="small muted"> MP3·FLAC·WAV·AIFF만 지원해요.</span>}
     {error && <p className="status error">{error}</p>}
   </div>;
 }

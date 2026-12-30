@@ -446,11 +446,11 @@ export interface EncodeResult {
 export function encodeFlac(pcm: Pcm, tags: AudioTags, picture: Picture | undefined, opts: EncodeOptions = {}): EncodeResult {
   const { sampleRate, bitsPerSample: bps, channels } = pcm;
   const nch = channels.length;
-  if (nch < 1 || nch > 8) throw new AudioFileError(`채널 수 ${nch}는 FLAC으로 만들 수 없습니다(1~8).`);
-  if (bps < 4 || bps > 24) throw new AudioFileError(`${bps}비트는 지원하지 않습니다(4~24비트).`);
-  if (sampleRate < 1 || sampleRate > 655350) throw new AudioFileError('샘플레이트가 올바르지 않습니다.');
+  if (nch < 1 || nch > 8) throw new AudioFileError(`채널 수 ${nch}는 FLAC으로 만들 수 없어요(1~8).`);
+  if (bps < 4 || bps > 24) throw new AudioFileError(`${bps}비트는 지원하지 않아요(4~24비트).`);
+  if (sampleRate < 1 || sampleRate > 655350) throw new AudioFileError('샘플레이트가 올바르지 않아요.');
   const total = channels[0].length;
-  if (channels.some((c) => c.length !== total)) throw new AudioFileError('채널 길이가 서로 다릅니다.');
+  if (channels.some((c) => c.length !== total)) throw new AudioFileError('채널 길이가 서로 달라요.');
 
   const cfg = LEVELS[opts.level ?? 'normal'];
   const blockSize = opts.blockSize ?? 4096;

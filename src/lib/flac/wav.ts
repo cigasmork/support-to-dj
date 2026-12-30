@@ -70,11 +70,11 @@ function decodeInfoText(b: Uint8Array): string {
 
 /** 헤더와 태그만 읽는다(샘플 변환 없음). 큰 파일 미리보기용. */
 export function readWavHeader(bytes: Uint8Array): WavHeader {
-  if (bytes.length < 12) throw new AudioFileError('WAV 파일이 너무 짧습니다.');
+  if (bytes.length < 12) throw new AudioFileError('WAV 파일이 너무 짧아요.');
   const riff = fourcc(bytes, 0);
-  if (riff === 'RF64') throw new AudioFileError('4GB가 넘는 WAV(RF64)는 아직 지원하지 않습니다.');
-  if (riff === 'RIFX') throw new AudioFileError('빅엔디언 WAV(RIFX)는 지원하지 않습니다.');
-  if (riff !== 'RIFF' || fourcc(bytes, 8) !== 'WAVE') throw new AudioFileError('WAV 파일이 아닙니다.');
+  if (riff === 'RF64') throw new AudioFileError('4GB가 넘는 WAV(RF64)는 아직 지원하지 않아요.');
+  if (riff === 'RIFX') throw new AudioFileError('빅엔디언 WAV(RIFX)는 지원하지 않아요.');
+  if (riff !== 'RIFF' || fourcc(bytes, 8) !== 'WAVE') throw new AudioFileError('WAV 파일이 아니에요.');
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
   let fmt: { tag: number; channels: number; sampleRate: number; blockAlign: number; bits: number } | undefined;
@@ -130,26 +130,26 @@ export function readWavHeader(bytes: Uint8Array): WavHeader {
     o = body + size + (size & 1);
   }
 
-  if (!fmt) throw new AudioFileError('WAV에 fmt 청크가 없습니다.');
-  if (dataOffset < 0) throw new AudioFileError('WAV에 오디오 데이터(data 청크)가 없습니다.');
-  if (fmt.channels < 1 || fmt.channels > 8) throw new AudioFileError(`채널 수 ${fmt.channels}는 지원하지 않습니다(1~8).`);
-  if (fmt.sampleRate < 1 || fmt.sampleRate > 655350) throw new AudioFileError('샘플레이트가 올바르지 않습니다.');
+  if (!fmt) throw new AudioFileError('WAV에 fmt 청크가 없어요.');
+  if (dataOffset < 0) throw new AudioFileError('WAV에 오디오 데이터(data 청크)가 없어요.');
+  if (fmt.channels < 1 || fmt.channels > 8) throw new AudioFileError(`채널 수 ${fmt.channels}는 지원하지 않아요(1~8).`);
+  if (fmt.sampleRate < 1 || fmt.sampleRate > 655350) throw new AudioFileError('샘플레이트가 올바르지 않아요.');
 
   let format: 'pcm' | 'float';
   if (fmt.tag === PCM) {
     if (![8, 16, 24].includes(fmt.bits)) {
       throw new AudioFileError(
         fmt.bits === 32
-          ? '32비트 정수 WAV는 지원하는 FLAC 플레이어가 적어서 아직 변환하지 않습니다.'
-          : `${fmt.bits}비트 PCM은 지원하지 않습니다.`,
+          ? '32비트 정수 WAV는 지원하는 FLAC 플레이어가 적어서 아직 변환하지 않아요.'
+          : `${fmt.bits}비트 PCM은 지원하지 않아요.`,
       );
     }
     format = 'pcm';
   } else if (fmt.tag === FLOAT) {
-    if (fmt.bits !== 32 && fmt.bits !== 64) throw new AudioFileError(`${fmt.bits}비트 float WAV는 지원하지 않습니다.`);
+    if (fmt.bits !== 32 && fmt.bits !== 64) throw new AudioFileError(`${fmt.bits}비트 float WAV는 지원하지 않아요.`);
     format = 'float';
   } else {
-    throw new AudioFileError(`압축된 WAV(포맷 코드 ${fmt.tag})는 지원하지 않습니다. PCM 또는 float WAV만 변환할 수 있습니다.`);
+    throw new AudioFileError(`압축된 WAV(포맷 코드 ${fmt.tag})는 지원하지 않아요. PCM 또는 float WAV만 변환할 수 있어요.`);
   }
 
   const bytesPer = fmt.bits / 8;

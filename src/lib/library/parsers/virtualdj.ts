@@ -39,7 +39,7 @@ function vdjBpm(v: number | undefined): number | undefined {
 
 export function parseVirtualDJ(root: XmlNode, opts: ResolvedOptions): ParsedLibrary {
   const songs = childrenNamed(root, 'Song');
-  if (!songs.length) throw new LibraryError('empty', 'VirtualDJ 데이터베이스에 트랙이 없습니다.');
+  if (!songs.length) throw new LibraryError('empty', 'VirtualDJ 데이터베이스에 트랙이 없어요.');
 
   const skipped = newSkipCounts();
   const tracks: Track[] = [];
@@ -126,7 +126,7 @@ export function parseVirtualDJ(root: XmlNode, opts: ResolvedOptions): ParsedLibr
     });
   });
 
-  if (!tracks.length) throw new LibraryError('empty', 'VirtualDJ 데이터베이스에서 로컬 음원 트랙을 찾지 못했습니다.');
+  if (!tracks.length) throw new LibraryError('empty', 'VirtualDJ 데이터베이스에서 로컬 음원 트랙을 찾지 못했어요.');
 
   return {
     platform: 'virtualdj',
@@ -134,6 +134,6 @@ export function parseVirtualDJ(root: XmlNode, opts: ResolvedOptions): ParsedLibr
     tracks,
     playlists: [],
     skipped,
-    warnings: ['VirtualDJ 플레이리스트는 database.xml에 없어서 불러오지 않았습니다.'],
+    warnings: ['VirtualDJ 플레이리스트는 database.xml에 없어서 불러오지 않았어요.'],
   };
 }

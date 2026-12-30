@@ -76,7 +76,7 @@ export function CurveEditor({
       onPointerUp={end}
       onPointerLeave={end}
       role="group"
-      aria-label="에너지 곡선. 점을 위아래로 끌거나, 점을 고르고 위·아래 화살표로 바꿉니다."
+      aria-label="에너지 곡선. 점을 위아래로 끌거나, 점을 고르고 위·아래 화살표로 바꿔요."
     >
       {[0, 0.25, 0.5, 0.75, 1].map((e) => (
         <line key={e} className="grid" x1={PAD.l} x2={VW - PAD.r} y1={sy(e)} y2={sy(e)} />

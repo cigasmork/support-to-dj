@@ -60,6 +60,11 @@ h2 {
     display: grid;
     grid-template-columns: 200px minmax(0, 1fr);
     gap: 32px;
+    padding-bottom: 0;
+  }
+  /* 아래 여백을 본문에 둬야 페이지 끝에서도 왼쪽 메뉴가 밀려 올라가지 않는다 */
+  .page {
+    padding-bottom: 64px;
   }
 }
 
@@ -234,8 +239,7 @@ h2 {
   display: none;
 }
 .more > summary:hover {
-  border-color: var(--acc);
-  color: var(--acc);
+  border-color: var(--mute);
 }
 .more-items {
   position: absolute;
@@ -282,7 +286,7 @@ h2 {
 .intro {
   max-width: 760px;
   margin: 0 auto;
-  padding: 72px 0 0;
+  padding: clamp(32px, 6vh, 72px) 0 0;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -386,40 +390,48 @@ h2 {
   font-size: 14px;
 }
 .ghost:hover:not(:disabled) {
-  border-color: var(--acc);
-  color: var(--acc);
+  border-color: var(--mute);
 }
-.guide {
-  margin-top: 28px;
-  border-top: 1px solid var(--line);
-  padding-top: 24px;
+.link:hover {
+  text-decoration-color: currentColor;
+}
+main p a:not([class]) {
+  color: var(--text);
+  text-underline-offset: 3px;
 }
 .guide h2 {
-  font-size: 15px;
+  font-size: 16px;
   margin-bottom: 12px;
-  color: var(--mute);
-  font-weight: 500;
 }
-.guide dl {
-  margin: 0;
-  display: grid;
-  gap: 10px;
+.guide p {
+  margin: 12px 0 0;
 }
-.guide dl > div {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 12px;
+.guide-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guide-apps button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 9px 16px;
   font-size: 14px;
-  line-height: 1.5;
 }
-.guide dt {
-  font-family: var(--mono);
-  font-size: 13px;
+.guide-apps button:hover {
+  border-color: var(--mute);
+}
+.guide-apps button.on {
+  border-color: var(--acc);
+  background: var(--acc-dim);
   color: var(--acc);
+  font-weight: 600;
 }
-.guide dd {
-  margin: 0;
-  color: var(--text);
+.guide-steps {
+  margin: 14px 0 0;
+  padding-left: 22px;
+  font-size: 14px;
+  line-height: 1.8;
 }
 
 /* 결과 화면 */
@@ -500,7 +512,7 @@ h2 {
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--acc);
+  color: var(--mute);
 }
 .lib-actions {
   display: flex;
@@ -574,7 +586,7 @@ h2 {
 .bar {
   height: 6px;
   border-radius: 3px;
-  background: var(--acc);
+  background: var(--mute);
   opacity: 0.75;
 }
 .genres {
@@ -745,10 +757,6 @@ td.warn {
   .playlists button {
     white-space: nowrap;
   }
-  .guide dl > div {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
 }
 
 a.brand {
@@ -835,7 +843,10 @@ select,
   background: none;
   border: 0;
   padding: 0;
-  color: var(--acc);
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--mute);
+  text-underline-offset: 3px;
   text-align: left;
 }
 .conv-table td {
@@ -927,7 +938,7 @@ input.f-year {
   object-fit: cover;
 }
 .cover-pick:hover {
-  border-color: var(--acc);
+  border-color: var(--mute);
 }
 .state {
   min-width: 150px;

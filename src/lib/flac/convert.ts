@@ -33,12 +33,12 @@ export function inspectAudio(bytes: Uint8Array): InspectResult {
       durationSec: si.totalSamples / si.sampleRate,
       tags: m.tags,
       picture: m.picture,
-      notes: ['이미 FLAC이라 오디오는 그대로 두고 태그만 다시 씁니다.'],
+      notes: ['이미 FLAC이라 오디오는 그대로 두고 태그만 다시 써요.'],
     };
   }
   const h = readWavHeader(bytes);
   const notes: string[] = [];
-  if (h.format === 'float') notes.push(`${h.sourceBits}비트 float WAV입니다. FLAC은 정수만 저장해서, 정확히 바뀌는지 변환할 때 확인합니다.`);
+  if (h.format === 'float') notes.push(`${h.sourceBits}비트 float WAV예요. FLAC은 정수만 저장해서, 정확히 바뀌는지 변환할 때 확인해요.`);
   return {
     kind: 'wav',
     sampleRate: h.sampleRate,
@@ -116,12 +116,12 @@ export function convertToFlac(bytes: Uint8Array, tags: AudioTags, picture: Pictu
   const warnings: string[] = [];
   if (wav.float) {
     if (wav.float.exact) {
-      warnings.push(`float 샘플이 ${wav.pcm.bitsPerSample}비트 정수로 정확히 표현돼서 무손실로 바꿨습니다.`);
+      warnings.push(`float 샘플이 ${wav.pcm.bitsPerSample}비트 정수로 정확히 표현돼서 무손실로 바꿨어요.`);
     } else {
       const db = wav.float.maxError > 0 ? (20 * Math.log10(wav.float.maxError)).toFixed(0) : '-∞';
-      warnings.push(`float 샘플을 24비트로 반올림했습니다. 완전한 무손실은 아닙니다(최대 오차 ${db} dBFS, 들리지 않는 수준).`);
+      warnings.push(`float 샘플을 24비트로 반올림했어요. 완전한 무손실은 아니에요(최대 오차 ${db} dBFS, 들리지 않는 수준).`);
     }
-    if (wav.float.clipped) warnings.push(`0dBFS를 넘는 샘플 ${wav.float.clipped}개를 잘랐습니다.`);
+    if (wav.float.clipped) warnings.push(`0dBFS를 넘는 샘플 ${wav.float.clipped}개를 잘랐어요.`);
   }
 
   const { bytes: flac } = encodeFlac(wav.pcm, tags, picture, {
@@ -133,7 +133,7 @@ export function convertToFlac(bytes: Uint8Array, tags: AudioTags, picture: Pictu
   const dec = decodeFlac(flac);
   const verified = dec.md5Ok === true && samePcm(dec.pcm.channels, wav.pcm.channels);
   opts.onProgress?.(1, 'verify');
-  if (!verified) throw new AudioFileError('변환 결과를 다시 풀었더니 원본과 달랐습니다. 이 파일은 저장하지 않습니다(버그 신고 부탁).');
+  if (!verified) throw new AudioFileError('변환 결과를 다시 풀었더니 원본과 달랐어요. 이 파일은 저장하지 않아요(버그 신고 부탁).');
 
   return {
     flac,

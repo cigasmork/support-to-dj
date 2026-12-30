@@ -62,7 +62,7 @@ export function packStreamInfo(s: StreamInfo): Uint8Array {
 }
 
 export function unpackStreamInfo(b: Uint8Array): StreamInfo {
-  if (b.length < 34) throw new AudioFileError('STREAMINFO가 너무 짧습니다.');
+  if (b.length < 34) throw new AudioFileError('STREAMINFO가 너무 짧아요.');
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   return {
     minBlockSize: dv.getUint16(0),
@@ -213,7 +213,7 @@ export function packBlocks(blocks: RawBlock[]): Uint8Array {
   out.set([0x66, 0x4c, 0x61, 0x43]); // fLaC
   let o = 4;
   blocks.forEach((b, i) => {
-    if (b.data.length >= 1 << 24) throw new AudioFileError('메타데이터 블록이 너무 큽니다(커버 이미지가 16MB를 넘음).');
+    if (b.data.length >= 1 << 24) throw new AudioFileError('메타데이터 블록이 너무 커요(커버 이미지가 16MB를 넘음).');
     out[o] = (i === blocks.length - 1 ? 0x80 : 0) | (b.type & 0x7f);
     out[o + 1] = (b.data.length >>> 16) & 0xff;
     out[o + 2] = (b.data.length >>> 8) & 0xff;
@@ -234,11 +234,11 @@ export function readFlacMetadata(bytes: Uint8Array): FlacMetadata {
   if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
     start = 10 + (((bytes[6] & 0x7f) << 21) | ((bytes[7] & 0x7f) << 14) | ((bytes[8] & 0x7f) << 7) | (bytes[9] & 0x7f));
   }
-  if (!isFlac(bytes.subarray(start))) throw new AudioFileError('FLAC 파일이 아닙니다.');
+  if (!isFlac(bytes.subarray(start))) throw new AudioFileError('FLAC 파일이 아니에요.');
   let o = start + 4;
   const blocks: RawBlock[] = [];
   for (;;) {
-    if (o + 4 > bytes.length) throw new AudioFileError('FLAC 메타데이터가 중간에 끝났습니다.');
+    if (o + 4 > bytes.length) throw new AudioFileError('FLAC 메타데이터가 중간에 끝났어요.');
     const last = bytes[o] & 0x80;
     const type = bytes[o] & 0x7f;
     const len = (bytes[o + 1] << 16) | (bytes[o + 2] << 8) | bytes[o + 3];
@@ -247,7 +247,7 @@ export function readFlacMetadata(bytes: Uint8Array): FlacMetadata {
     if (last) break;
   }
   const si = blocks.find((b) => b.type === BLOCK.STREAMINFO);
-  if (!si) throw new AudioFileError('FLAC에 STREAMINFO가 없습니다.');
+  if (!si) throw new AudioFileError('FLAC에 STREAMINFO가 없어요.');
 
   const comments: Record<string, string[]> = {};
   let vendor: string | undefined;
