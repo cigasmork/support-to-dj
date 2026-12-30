@@ -18,6 +18,8 @@ import {
   type TidyRule,
 } from '../lib/tidy';
 import { EmptyLibrary, TrackLine } from './common';
+import { canWriteFolders } from '../lib/fs/folder';
+import { LibraryWritePanel } from './LibraryWritePanel';
 
 const PAGE = 40;
 
@@ -33,7 +35,9 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
   const [note, setNote] = useState<string>();
   const [query, setQuery] = useState('');
 
-  const changes = useMemo(() => (library ? tidyLibrary(library.tracks, { rules, genreMap }) : []), [library, rules, genreMap]);
+  const options = useMemo(() => ({ rules, genreMap }), [rules, genreMap]);
+  const changes = useMemo(() => (library ? tidyLibrary(library.tracks, options) : []), [library, options]);
+  const [writing, setWriting] = useState(false);
   const byId = useMemo(() => new Map(library?.tracks.map((t) => [t.id, t]) ?? []), [library]);
 
   // 규칙별 개수(지금 켜진 규칙 기준, 한 칸에 여러 규칙이면 각각 센다)
@@ -65,7 +69,7 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
     return [...m.entries()];
   }, [changes, filter, query, byId]);
 
-  const chosen = changes.filter((c) => !off.has(changeKey(c)));
+  const chosen = useMemo(() => changes.filter((c) => !off.has(changeKey(c))), [changes, off]);
   const chosenTracks = new Set(chosen.map((c) => c.trackId)).size;
 
   if (!library) {
@@ -188,6 +192,13 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
         <button className="ghost sm" disabled={!chosen.length} onClick={doCsv}>
           변경 목록 CSV
         </button>
+        {canWriteFolders() ? (
+          <button className="btn-acc sm" disabled={!chosen.length} onClick={() => setWriting(true)} aria-expanded={writing}>
+            음악 파일에 쓰기
+          </button>
+        ) : (
+          <span className="muted small">음악 파일에 직접 쓰기는 Chrome·Edge(PC)에서 돼요.</span>
+        )}
         {off.size > 0 && (
           <button className="link small" onClick={() => setOff(new Set())}>
             뺀 것 {off.size}칸 다시 넣기
@@ -195,6 +206,8 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
         )}
         {note && <span className="muted small cr-note">{note}</span>}
       </section>
+
+      {writing && <LibraryWritePanel tracks={library.tracks} chosen={chosen} options={options} onClose={() => setWriting(false)} />}
 
       <section className="au-card" aria-label="변경 제안 검색과 선택">
         <label>곡·아티스트·변경 내용 검색 <input type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(PAGE); }} placeholder="예: 아티스트 이름" /></label>{' '}
@@ -272,8 +285,14 @@ function Head() {
       <span className="eyebrow">Tag tidy</span>
       <h1>태그·장르 정리</h1>
       <p className="muted">
-        홍보 문구, 트랙 번호, 전부 대문자, 깨진 글자, 제각각인 장르 표기를 찾아 고칠 내용을 미리 보여 줘요. 파일과 라이브러리는 건드리지 않고, 고른 변경만 Rekordbox
-        XML이나 CSV로 내보내요. 원본 음원 파일의 태그를 직접 고치려면 <a href="#/folder">폴더 살펴보기</a>의 "태그 정리" 탭을 쓰세요(Chrome·Edge).
+        홍보 문구, 트랙 번호, 전부 대문자, 깨진 글자, 제각각인 장르 표기를 찾아 고칠 내용을 미리 보여 줘요. 고른 변경은 두 가지로 반영할 수 있어요.
+      </p>
+      <ul className="muted small td-ways">
+        <li><b>음악 파일에 쓰기</b>(Chrome·Edge): 음악 폴더를 고르면 파일의 태그를 직접 고쳐요. 원본은 백업하고 되돌릴 수 있어요. DJ 앱에서는 태그를 다시 읽으면 보여요.</li>
+        <li><b>Rekordbox XML·Traktor NML</b>: 음악 파일은 그대로 두고 DJ 앱의 곡 정보만 고칠 파일을 내려받아요. DJ 앱에서 가져와야 반영돼요.</li>
+      </ul>
+      <p className="muted small">
+        라이브러리 없이 폴더만으로 정리하려면 <a href="#/folder">폴더 살펴보기</a>의 "태그 정리" 탭을 쓰세요.
       </p>
     </section>
   );

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
-import { CSP } from './src/lib/csp';
+import { CSP } from './src/lib/csp.ts';
 
 // 스템 분리(onnxruntime-web)의 멀티스레드 WASM은 SharedArrayBuffer가 필요하고, 그러려면 페이지가
 // 교차 출처 격리(crossOriginIsolated) 상태여야 한다. credentialless는 다른 출처 리소스를 막지 않는 완화된 방식.

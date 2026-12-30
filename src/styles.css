@@ -837,3 +837,7 @@ tr.sub p {
   margin: 0;
   line-height: 1.5;
 }
+.btn-acc.sm {
+  padding: 5px 14px;
+  font-size: 12px;
+}

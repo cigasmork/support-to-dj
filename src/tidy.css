@@ -169,3 +169,14 @@
     padding-left: 22px;
   }
 }
+
+.td-ways {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.td-ways li {
+  margin: 2px 0;
+}
+.td-write {
+  margin: 12px 0;
+}
