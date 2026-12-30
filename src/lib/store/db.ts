@@ -126,6 +126,26 @@ export async function saveAnalysis(key: string, result: unknown): Promise<boolea
   return put(`analysis:${key}`, result);
 }
 
+/** 곡 파형 여러 개를 한 번에. 없는 자리는 undefined. 라이브러리를 바꿔도 남는다. */
+export async function loadWaves<T>(keys: string[]): Promise<(T | undefined)[]> {
+  try {
+    const db = await open();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const reqs = keys.map((k) => tx.objectStore(STORE).get(`wave:${k}`) as IDBRequest<T | undefined>);
+      tx.oncomplete = () => resolve(reqs.map((r) => r.result));
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } catch {
+    return keys.map(() => undefined);
+  }
+}
+
+export async function saveWave(key: string, v: unknown): Promise<boolean> {
+  return put(`wave:${key}`, v);
+}
+
 /** 사용자 라이브러리에 맞춰 다시 맞춘 에너지 가중치(없으면 기본값) */
 export async function loadEnergyWeights<T>(): Promise<T | undefined> {
   return get<T>('energy-weights');

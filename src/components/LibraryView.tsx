@@ -1,9 +1,14 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { computeSummary } from '../lib/library/summary';
 import { parseCamelot } from '../lib/library/keys';
 import { KeyChip } from './KeyChip';
 import { MoreMenu } from './MoreMenu';
+import { Deck } from './Deck';
+import { ConnectButton, MediaNotes, MediaStatus } from './MediaPanel';
 import { SeratoCues } from './SeratoCues';
+import { StatsBoard } from './StatsBoard';
+import { TrackWave, useMedia } from './TrackWave';
+import { media } from '../lib/media/media';
 import { PLATFORM_LABEL, type ParsedLibrary, type Track } from '../lib/library/types';
 
 type SortKey = 'title' | 'artist' | 'bpm' | 'camelot' | 'durationSec' | 'bitrateKbps' | 'genre' | 'playCount' | 'dateAdded' | 'cues';
@@ -124,7 +129,6 @@ export function LibraryView({
 
   const pct = (n: number) => (summary.trackCount ? Math.round((n / summary.trackCount) * 100) : 0);
   const skippedTotal = Object.values(library.skipped).reduce((a, b) => a + b, 0);
-  const maxKey = Math.max(1, ...summary.keys.map((k) => k.count));
 
   const isSerato = library.platform === 'serato';
   const cues = onUpdate && <SeratoCues library={library} onUpdate={onUpdate} />;
@@ -135,6 +139,26 @@ export function LibraryView({
   useLayoutEffect(() => {
     if (wrap.current) wrap.current.scrollTop = 0;
   }, [playlistId, query, sort]);
+
+  // 고른 곡: undefined = 아직 고르지 않음(넓은 화면에서는 첫 곡을 띄운다), null = 재생 줄을 닫음
+  const m = useMedia();
+  const [picked, setPicked] = useState<string | null>();
+  const wide = useRef(window.matchMedia('(min-width: 1180px)').matches);
+  const visible = useMemo(() => rows.slice(0, ROW_LIMIT), [rows]);
+  const deckId = picked === undefined && wide.current ? visible[0]?.id : picked;
+  const deck = deckId ? byId.get(deckId) : undefined;
+  // 화면에 보이는 곡부터 파형을 만든다
+  useEffect(() => media.setOrder([...visible, ...tracks].map((t) => t.id)), [visible, tracks]);
+  const step = (d: 1 | -1) => {
+    const i = visible.findIndex((t) => t.id === deckId);
+    const n = Math.max(0, Math.min(visible.length - 1, i + d));
+    if (!visible[n]) return;
+    setPicked(visible[n].id);
+    const row = wrap.current?.querySelectorAll<HTMLElement>('tbody tr')[n];
+    row?.scrollIntoView({ block: 'nearest' });
+    // 목록에서 화살표로 옮길 때는 초점도 따라간다
+    if (wrap.current?.contains(document.activeElement)) row?.querySelector<HTMLElement>('.row-open')?.focus({ preventScroll: true });
+  };
 
   return (
     <main className="lib">
@@ -179,6 +203,8 @@ export function LibraryView({
             다른 파일
           </button>
           <MoreMenu>
+            {!m.sample && <ConnectButton className="">{m.folder ? '다른 음악 폴더 연결' : '음악 폴더 연결(파형·재생)'}</ConnectButton>}
+            {(m.folder || m.known) && <button onClick={media.disconnect}>음악 폴더 연결 끊기</button>}
             <button onClick={download}>JSON으로 저장</button>
             {stored && (
               <button className="danger" onClick={onForget} title="이 브라우저에 저장된 라이브러리와 공연 점검 표시를 지워요">
@@ -190,6 +216,7 @@ export function LibraryView({
       </section>
 
       <div className="lib-notes">
+      <MediaNotes />
       {isSerato && cues}
 
       {(library.warnings.length > 0 || skippedTotal > 0) && (
@@ -237,38 +264,14 @@ export function LibraryView({
       {/* 큐를 읽는 도중에 탭을 바꿔도 끊기지 않게 떼지 않고 숨기기만 한다 */}
       <div className="lib-stats" hidden={tab !== 'stats'}>
         <section className="stats">
-          <Stat label="BPM 있음" value={`${pct(summary.withBpm)}%`} sub={summary.bpmMedian ? `중앙값 ${Math.round(summary.bpmMedian)}` : undefined} />
-          <Stat label="키 있음" value={`${pct(summary.withKey)}%`} sub={`${summary.trackCount - summary.withKey}곡 없음`} />
-          <Stat label="핫큐 있는 곡" value={`${pct(summary.withHotCues)}%`} sub={`핫큐 ${summary.hotCueCount.toLocaleString()}개`} />
+          <Stat label="BPM 있음" pct={pct(summary.withBpm)} value={`${pct(summary.withBpm)}%`} sub={summary.bpmMedian ? `중앙값 ${Math.round(summary.bpmMedian)}` : undefined} />
+          <Stat label="키 있음" pct={pct(summary.withKey)} value={`${pct(summary.withKey)}%`} sub={`${summary.trackCount - summary.withKey}곡 없음`} />
+          <Stat label="핫큐 있는 곡" pct={pct(summary.withHotCues)} value={`${pct(summary.withHotCues)}%`} sub={`핫큐 ${summary.hotCueCount.toLocaleString()}개`} />
           <Stat label="320 미만 손실 압축" value={summary.lowBitrate.toLocaleString()} sub="곡" warn={summary.lowBitrate > 0} />
           {!playlist && <Stat label="플레이리스트" value={summary.playlistCount.toLocaleString()} />}
           <Stat label="총 길이" value={fmtHours(summary.totalDurationSec)} sub={summary.firstAdded ? `${summary.firstAdded.slice(0, 4)}년부터` : undefined} />
         </section>
-        <section className="dist">
-          <div>
-            <h2>키 분포</h2>
-            <div className="keybars">
-              {summary.keys.map((k) => (
-                <div key={k.camelot} className="keybar">
-                  <KeyChip camelot={k.camelot} />
-                  <span className="bar" style={{ width: `${(k.count / maxKey) * 100}%` }} />
-                  <span className="muted small">{k.count}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div>
-            <h2>장르</h2>
-            <ol className="genres">
-              {summary.genres.map((g) => (
-                <li key={g.name}>
-                  <span>{g.name}</span>
-                  <span className="muted">{g.count}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        <StatsBoard tracks={tracks} summary={summary} />
         {!isSerato && cues}
       </div>
 
@@ -278,9 +281,10 @@ export function LibraryView({
               <thead>
                 <tr>
                   {COLS.map((c) => (
+                    <Fragment key={c.key}>
+                    {c.key === 'bpm' && <th className="wave-th">파형</th>}
                     <th
-                      key={c.key}
-                      className={c.num ? 'num' : ''}
+                      className={c.num ? 'num' : c.key === 'artist' ? 'artist' : ''}
                       aria-sort={sortable && sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
                     >
                       <button onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key ? (-s.dir as 1 | -1) : c.num ? -1 : 1 }))}>
@@ -288,17 +292,30 @@ export function LibraryView({
                         {sortable && sort.key === c.key ? <span aria-hidden>{sort.dir === 1 ? ' ↑' : ' ↓'}</span> : ''}
                       </button>
                     </th>
+                    </Fragment>
                   ))}
                 </tr>
               </thead>
-              <tbody>
-                {rows.slice(0, ROW_LIMIT).map((t, i) => (
-                  <tr key={`${t.id}-${i}`}>
+              <tbody
+                onKeyDown={(e) => {
+                  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                  e.preventDefault();
+                  step(e.key === 'ArrowDown' ? 1 : -1);
+                }}
+              >
+                {visible.map((t, i) => (
+                  <tr key={`${t.id}-${i}`} className={t.id === deckId ? 'sel' : undefined} onClick={(e) => !(e.target as HTMLElement).closest('a') && setPicked(t.id)}>
                     <td className="title" title={t.location}>
-                      {t.title}
-                      {t.mix && t.mix !== 'Original Mix' ? <span className="muted"> ({t.mix})</span> : null}
+                      <button className="row-open" aria-pressed={t.id === deckId}>
+                        {t.title}
+                        {t.mix && t.mix !== 'Original Mix' ? <span className="muted"> ({t.mix})</span> : null}
+                        <span className="row-artist muted">{t.artist}</span>
+                      </button>
                     </td>
-                    <td>{t.artist}</td>
+                    <td className="artist">{t.artist}</td>
+                    <td className="wave">
+                      <TrackWave track={t} />
+                    </td>
                     <td className="num">{t.bpm ? t.bpm.toFixed(t.bpm % 1 ? 1 : 0) : ''}</td>
                     <td>
                       {t.camelot ? (
@@ -329,6 +346,8 @@ export function LibraryView({
         </div>
       </section>
 
+      {tab === 'tracks' && deck && <Deck track={deck} onClose={() => setPicked(null)} onStep={step} />}
+
       <section className="lib-foot">
         <ul className="lib-sum" aria-label="요약">
           <li>BPM <b>{pct(summary.withBpm)}%</b></li>
@@ -343,6 +362,7 @@ export function LibraryView({
             {rows.length > ROW_LIMIT && `${query ? ' · ' : ''}앞의 ${ROW_LIMIT}곡만 표시`}
           </span>
         )}
+        <MediaStatus />
         <span className="lib-src" title={`${fileNames.join(', ')} · ${ms}ms`}>
           {PLATFORM_LABEL[library.platform]}
           {library.appVersion ? ` ${library.appVersion}` : ''} · {fileNames.join(', ')}
@@ -353,11 +373,16 @@ export function LibraryView({
   );
 }
 
-function Stat({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
+function Stat({ label, value, sub, warn, pct }: { label: string; value: string; sub?: string; warn?: boolean; pct?: number }) {
   return (
     <div className={`stat${warn ? ' warn' : ''}`}>
       <span className="stat-label">{label}</span>
       <span className="stat-value">{value}</span>
+      {pct !== undefined && (
+        <span className="meter" aria-hidden>
+          <i style={{ width: `${pct}%` }} />
+        </span>
+      )}
       {sub && <span className="stat-sub">{sub}</span>}
     </div>
   );

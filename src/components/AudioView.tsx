@@ -7,6 +7,7 @@ import { loadEnergyWeights } from '../lib/store/db';
 import { ValidationCard } from './ValidationCard';
 import type { ExportJob } from '../lib/export/formats';
 import { ExportButtons } from './ExportButtons';
+import { drawBands, fitCanvas } from '../lib/audio/wave-draw';
 import { KeyChip } from './KeyChip';
 import { MidiCard } from './MidiCard';
 import { ShiftCard } from './ShiftCard';
@@ -552,31 +553,14 @@ function Wave({ r, zoomBars }: { r: AnalysisResult; zoomBars?: number }) {
   const t = r.tempo;
   useEffect(() => {
     const c = ref.current;
-    const ctx = c?.getContext('2d');
-    if (!c || !ctx) return;
-    const W = (c.width = Math.max(1, Math.round(c.clientWidth * (window.devicePixelRatio || 1))));
-    const H = (c.height = Math.max(1, Math.round(c.clientHeight * (window.devicePixelRatio || 1))));
-    ctx.clearRect(0, 0, W, H);
+    const fit = c && fitCanvas(c);
+    if (!fit) return;
+    const { ctx, W, H } = fit;
     const total = w.cols * w.secPerCol;
     const period = t ? 60 / t.bpm : 0;
     const start = zoomBars && t ? Math.max(0, t.downbeatSec - period * 0.5) : 0;
     const span = zoomBars && t ? zoomBars * 4 * period : total;
-    const colAt = (sec: number) => Math.floor(sec / w.secPerCol);
-    const mid = H / 2;
-    const draw = (arr: Uint8Array, color: string, scale: number) => {
-      ctx.fillStyle = color;
-      for (let x = 0; x < W; x++) {
-        const c0 = colAt(start + (x / W) * span);
-        const c1 = Math.max(c0, colAt(start + ((x + 1) / W) * span) - 1);
-        let v = 0;
-        for (let k = c0; k <= c1; k++) v = Math.max(v, arr[k] ?? 0);
-        const h = (v / 255) * mid * scale;
-        ctx.fillRect(x, mid - h, 1, h * 2);
-      }
-    };
-    draw(w.low, 'rgba(60,120,255,0.9)', 1);
-    draw(w.mid, 'rgba(255,150,60,0.85)', 0.85);
-    draw(w.high, 'rgba(255,255,255,0.75)', 0.6);
+    drawBands(ctx, w, W, H, { start, span });
     if (t) {
       const step = zoomBars ? 1 : 64; // 확대: 모든 박, 전체: 16마디마다
       for (let j = Math.ceil((start - t.downbeatSec) / period / step) * step; ; j += step) {

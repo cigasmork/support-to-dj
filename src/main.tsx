@@ -5,6 +5,7 @@ import App from './App';
 // 글자 묶음별로 나뉜 글꼴이라 화면에 쓰인 글자만 받는다
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
+import './library.css';
 import './keywheel.css';
 import './gig.css';
 import './set.css';

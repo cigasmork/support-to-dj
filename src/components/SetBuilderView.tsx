@@ -9,12 +9,13 @@ import { alternativesFor, type SetResult } from '../lib/set/build';
 import { useSetBuild } from '../lib/set/client';
 import { decodePoints, encodePoints, PRESET_ORDER, PRESETS, presetPoints, type CurvePoint, type PresetId } from '../lib/set/curve';
 import { describeTransition, TEMPO_LABEL } from '../lib/set/transition';
-import { setTimeline, transitionCues } from '../lib/set/cues';
+import { setTimeline, transitionCues, type TransitionPlan } from '../lib/set/cues';
 import type { WireOptions } from '../lib/set/worker';
 import { EmptyLibrary } from './common';
 import { CurveEditor } from './CurveEditor';
 import { KeyChip } from './KeyChip';
 import { TrackSearch } from './TrackSearch';
+import { TrackWave } from './TrackWave';
 
 const LENGTHS = [30, 60, 90, 120];
 
@@ -449,6 +450,7 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
                       </span>
                       {energyLabel(sl.energy)}
                     </span>
+                    <TrackWave track={t} mix={playedRange(cuePlan.plans, i, t)} />
                     <span className="set-btns">
                       <button className={`icon${sl.locked ? ' on' : ''}`} onClick={() => toggleLock(i)} aria-pressed={sl.locked} aria-label={`${t.title} 이 자리에 고정`} title={sl.locked ? '고정 풀기' : '이 자리에 고정(다시 뽑아도 유지)'}>
                         {sl.locked ? '🔒' : '🔓'}
@@ -486,6 +488,15 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
       </div>
     </main>
   );
+}
+
+/** 이 셋에서 트는 구간: 앞 곡과 섞기 시작하는 곳부터 다음 곡과 섞기를 마치는 곳까지 */
+function playedRange(plans: TransitionPlan[], i: number, t: Track): { from: number; to: number } | undefined {
+  if (!t.durationSec || !t.bpm) return undefined;
+  const next = plans[i];
+  const from = i > 0 ? (plans[i - 1].inSec ?? 0) : (t.beatgrid[0]?.startSec ?? 0);
+  const to = next?.outSec === undefined ? t.durationSec : next.outSec + next.bars * (240 / t.bpm);
+  return { from, to: Math.min(t.durationSec, to) };
 }
 
 function Head() {

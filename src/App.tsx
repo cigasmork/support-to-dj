@@ -5,6 +5,7 @@ import { SideNav, type Route } from './components/SideNav';
 import { lazyView, preloadWhenIdle } from './lib/lazy-view';
 import { parseInWorker } from './lib/library/client';
 import { includeShortSaved, saveIncludeShort, type ParsedLibrary } from './lib/library/types';
+import { media } from './lib/media/media';
 import { clearLibrary, loadFixed, loadLibrary, restoreLibrary, saveFixed, saveLibrary, type SavedLibrary } from './lib/store/db';
 
 type LibState =
@@ -18,6 +19,8 @@ type LibState =
       ms: number;
       /** 이 브라우저에 저장된 라이브러리인지(예시 라이브러리는 저장하지 않는다) */
       stored: boolean;
+      /** 음원이 없는 예시 라이브러리인지 */
+      sample?: boolean;
       savedAt?: string;
     };
 
@@ -113,7 +116,7 @@ export default function App() {
       if (persist) setForgotten(undefined);
       const stored = persist && (await saveLibrary({ library, names, ms }));
       if (stored) setSaved({ names, count: library.tracks.length });
-      setState({ status: 'done', library, names, ms, stored });
+      setState({ status: 'done', library, names, ms, stored, sample: !persist });
     } catch (e) {
       setState({ status: 'error', message: e instanceof Error ? e.message : String(e) });
     }
@@ -183,6 +186,9 @@ export default function App() {
 
   const library = state.status === 'done' ? state.library : undefined;
 
+  const sample = state.status === 'done' && !!state.sample;
+  useEffect(() => media.setLibrary(library, sample), [library, sample]);
+
   const reopenSaved = useCallback(async () => {
     const lib = await loadLibrary();
     if (!lib) return setSaved(undefined);
@@ -195,6 +201,7 @@ export default function App() {
     const lib = await loadLibrary();
     const marks = await loadFixed();
     await clearLibrary();
+    media.disconnect();
     setForgotten(lib && { lib, fixed: marks, wasOpen: state.status === 'done' });
     setSaved(undefined);
     setFixed(new Set());

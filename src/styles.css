@@ -700,49 +700,6 @@ main p a:not([class]) {
 .notes p {
   margin: 4px 0;
 }
-.dist {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 24px;
-}
-.dist h2 {
-  font-size: 14px;
-  color: var(--mute);
-  font-weight: 500;
-  margin-bottom: 12px;
-}
-.keybars {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px 24px;
-}
-.keybar {
-  display: grid;
-  grid-template-columns: 44px 1fr 36px;
-  align-items: center;
-  gap: 8px;
-}
-.bar {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--mute);
-  opacity: 0.75;
-}
-.genres {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 8px;
-}
-.genres li {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 6px;
-}
-
 .key {
   display: inline-block;
   min-width: 38px;
@@ -882,10 +839,6 @@ td.warn {
 @media (max-width: 860px) {
   .app {
     padding: 0 16px 48px;
-  }
-  .dist,
-  .keybars {
-    grid-template-columns: 1fr;
   }
 }
 

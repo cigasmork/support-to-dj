@@ -49,11 +49,11 @@ export function canWriteFolders(w: unknown = globalThis): boolean {
 }
 
 /** 폴더 선택 창을 띄운다. 사용자가 취소하면 undefined. 버튼 클릭 안에서 불러야 한다. */
-export async function pickFolder(): Promise<DirHandleLike | undefined> {
+export async function pickFolder(mode: PermissionMode = 'readwrite'): Promise<DirHandleLike | undefined> {
   const w = globalThis as unknown as PickerWindow;
   if (!w.showDirectoryPicker) throw new Error('이 브라우저는 폴더에 직접 쓰기를 지원하지 않아요. Chrome이나 Edge를 써 주세요.');
   try {
-    return await w.showDirectoryPicker({ id: 'crate-reader-music', mode: 'readwrite', startIn: 'music' });
+    return await w.showDirectoryPicker({ id: 'crate-reader-music', mode, startIn: 'music' });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return undefined;
     throw e;
@@ -129,14 +129,14 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
   }
 }
 
-export async function rememberFolder(dir: DirHandleLike): Promise<void> {
-  try { await tx('readwrite', (s) => { s.put(dir, KEY); }); } catch { /* 저장이 막힌 환경이면 기억만 못 한다 */ }
+export async function rememberFolder(dir: DirHandleLike, key = KEY): Promise<void> {
+  try { await tx('readwrite', (s) => { s.put(dir, key); }); } catch { /* 저장이 막힌 환경이면 기억만 못 한다 */ }
 }
 
-export async function recallFolder(): Promise<DirHandleLike | undefined> {
-  try { return await tx<DirHandleLike>('readonly', (s) => s.get(KEY)); } catch { return undefined; }
+export async function recallFolder(key = KEY): Promise<DirHandleLike | undefined> {
+  try { return await tx<DirHandleLike>('readonly', (s) => s.get(key)); } catch { return undefined; }
 }
 
-export async function forgetFolder(): Promise<void> {
-  try { await tx('readwrite', (s) => { s.delete(KEY); }); } catch { /* 없음 */ }
+export async function forgetFolder(key = KEY): Promise<void> {
+  try { await tx('readwrite', (s) => { s.delete(key); }); } catch { /* 없음 */ }
 }

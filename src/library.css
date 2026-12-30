@@ -1,0 +1,466 @@
+/* 곡 표의 파형, 재생 줄, 통계 그래프 */
+.tw {
+  display: block;
+  height: 26px;
+}
+.tw canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.browser td.wave {
+  width: 22%;
+  min-width: 170px;
+}
+.browser td {
+  height: 36px;
+}
+.browser tbody tr {
+  cursor: pointer;
+}
+.browser tbody tr.sel {
+  background: var(--acc-dim);
+  box-shadow: inset 3px 0 0 var(--acc);
+}
+.row-open {
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-weight: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.row-artist {
+  display: none;
+}
+/* 좁은 화면: 아티스트를 제목 아래로 내려 파형이 바로 보이게 한다 */
+@media (max-width: 860px) {
+  .browser td.title {
+    max-width: 180px;
+  }
+  .browser .artist {
+    display: none;
+  }
+  .browser td,
+  .browser td.title .row-open {
+    height: 48px;
+  }
+  .browser .row-artist {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    font-weight: 400;
+  }
+}
+.wave-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+.wave-note > span {
+  min-width: 0;
+}
+.wave-job {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.wave-job progress {
+  width: 90px;
+  height: 6px;
+  accent-color: var(--acc);
+}
+
+.deck {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-top: 12px;
+  position: sticky;
+  bottom: 8px;
+  z-index: 2;
+}
+.deck-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.deck-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--acc);
+  color: var(--on-acc);
+}
+.deck-play:disabled {
+  background: var(--ctl);
+  color: var(--mute);
+}
+.deck-title {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 240px;
+  min-width: 0;
+}
+.deck-title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deck-time {
+  font-size: 15px;
+  font-weight: 600;
+  min-width: 92px;
+}
+.deck-time .muted {
+  font-weight: 400;
+}
+.deck-bpm {
+  font-weight: 600;
+}
+.deck-cues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.deck-cues button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 3px;
+  background: var(--ctl);
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.deck-cues button:hover {
+  background: #414857;
+}
+.deck-cues i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--cue);
+  color: #0c0e11;
+  font-style: normal;
+  font-weight: 700;
+}
+.deck-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.deck canvas {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+.deck-zoom {
+  height: 64px;
+  background: var(--bg);
+  border-radius: 6px;
+  cursor: grab;
+}
+.deck-zoom:active {
+  cursor: grabbing;
+}
+.deck-full {
+  height: 44px;
+  cursor: pointer;
+}
+.deck-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 12px;
+  color: var(--mute);
+}
+.deck-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 2px;
+}
+.deck-legend i:first-child {
+  margin-left: 0;
+}
+@media (min-width: 1180px) {
+  .deck {
+    flex: none;
+    position: static;
+    margin: 0;
+    padding: 10px 20px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+}
+@media (max-width: 860px) {
+  .deck {
+    padding: 10px;
+    gap: 6px;
+  }
+  .deck-title {
+    flex: 1 1 120px;
+  }
+  .deck-head {
+    gap: 6px 10px;
+  }
+  .deck-zoom {
+    height: 44px;
+  }
+  /* 좁은 화면에서는 표를 가리지 않게 핫큐와 이동 버튼을 줄인다(핫큐는 파형에 표시된다) */
+  .deck-cues,
+  .deck-bpm,
+  .deck-head > .key,
+  .deck-end > :not([aria-label='재생 줄 닫기']) {
+    display: none;
+  }
+}
+
+/* 통계 */
+.stat-value,
+.ring-c {
+  font-variant-numeric: proportional-nums;
+}
+.meter {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--acc-dim);
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--acc);
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.card.wide {
+  grid-column: span 2;
+}
+.card.tall {
+  grid-row: span 2;
+}
+.card h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.card h2 .small {
+  font-weight: 400;
+}
+.card p {
+  margin: 0;
+}
+.cols {
+  position: relative;
+  display: flex;
+  height: 172px;
+}
+.col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.col-plot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 0;
+  padding-top: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.col-plot i {
+  flex: none;
+  width: calc(100% - 2px);
+  max-width: 24px;
+  background: var(--acc);
+  border-radius: 4px 4px 0 0;
+}
+.col-plot {
+  position: relative;
+}
+.col-plot b {
+  font-size: 12px;
+  line-height: 18px;
+}
+.col.on i {
+  background: #8cbaff;
+}
+.col-label {
+  height: 20px;
+  padding-top: 5px;
+  font-size: 11px;
+  color: var(--mute);
+  text-align: center;
+  white-space: nowrap;
+}
+.cols-mark {
+  position: absolute;
+  top: 0;
+  bottom: 20px;
+  border-left: 1.5px dashed var(--mute);
+  pointer-events: none;
+}
+.cols-tip {
+  position: absolute;
+  top: 0;
+  margin-inline: 6px;
+  padding: 5px 9px;
+  background: var(--ctl);
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rank {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.rank li {
+  display: grid;
+  grid-template-columns: minmax(0, 104px) 1fr 36px;
+  align-items: center;
+  gap: 10px;
+}
+.rank-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-bar i {
+  display: block;
+  height: 12px;
+  border-radius: 0 4px 4px 0;
+  background: var(--acc);
+}
+.ring {
+  width: 100%;
+  max-width: 340px;
+  margin: auto;
+}
+.ring-track {
+  fill: #2b303a;
+}
+.ring a:focus-visible {
+  outline: none;
+}
+.ring-track.on {
+  fill: #434b5a;
+}
+.ring text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--mute);
+  font-size: 11px;
+  pointer-events: none;
+}
+.ring .ring-c {
+  fill: var(--text);
+  font-size: 22px;
+  font-weight: 700;
+}
+.ring .ring-k {
+  font-size: 12px;
+}
+.as-table {
+  margin-top: auto;
+  font-size: 12px;
+}
+.as-table summary {
+  cursor: pointer;
+  color: var(--mute);
+}
+.as-table div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 4px 12px;
+  padding-top: 8px;
+}
+@media (max-width: 1100px) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card.wide,
+  .card.tall {
+    grid-area: auto;
+  }
+}
+@media (pointer: coarse) {
+  .browser td {
+    height: 44px;
+  }
+  .deck-cues button,
+  .row-open,
+  .as-table summary {
+    min-height: 44px;
+  }
+  .as-table summary {
+    align-content: center;
+  }
+}
+
+/* 셋 목록의 파형: 밝은 부분이 이 셋에서 트는 구간 */
+.set-row .tw {
+  order: 1;
+  grid-column: 4 / -1;
+  height: 24px;
+}
+@media (max-width: 860px) {
+  .set-row .tw {
+    grid-column: 3 / -1;
+  }
+}
