@@ -81,7 +81,7 @@ export const CHECKS: Record<CheckId, CheckMeta> = {
     severity: 'warn',
     scored: true,
   },
-  noKey: { id: 'noKey', label: '키 없음', why: '화성 믹싱(Key wheel, Set builder)에서 빠집니다.', severity: 'warn', scored: true },
+  noKey: { id: 'noKey', label: '키 없음', why: '화성 믹싱(키 휠, 셋 만들기)에서 빠집니다.', severity: 'warn', scored: true },
   noCues: {
     id: 'noCues',
     label: '핫큐 없음',

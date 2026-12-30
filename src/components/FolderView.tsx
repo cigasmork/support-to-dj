@@ -36,7 +36,7 @@ export function FolderView({ library }: { library?: ParsedLibrary }) {
   };
   return <main className="kw au">
     <section className="kw-head">
-      <span className="eyebrow">Local folders</span>
+      <span className="eyebrow">폴더</span>
       <h1>음원 폴더 살펴보기</h1>
       <p className="muted">폴더를 선택하면 하위 폴더의 음원 목록을 보여줍니다. 파일은 브라우저 안에서만 읽고, 원본은 "폴더에 직접 고치기"에서 확인을 거친 뒤에만 바꿉니다.</p>
     </section>

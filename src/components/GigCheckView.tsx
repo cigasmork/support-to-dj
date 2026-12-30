@@ -175,7 +175,7 @@ function jump(e: React.MouseEvent, id: CheckId) {
 function GigHead() {
   return (
     <section className="kw-head">
-      <span className="eyebrow">Gig check</span>
+      <span className="eyebrow">공연 점검</span>
       <h1>공연 전에 점검하기</h1>
       <p className="muted">
         비트레이트, BPM·키, 중복, 큐를 한 번에 점검하고 고치는 순서와 방법을 알려 드려요. 태그를 직접 고치지는 않고, 고칠 곡을 플레이리스트로 내보내

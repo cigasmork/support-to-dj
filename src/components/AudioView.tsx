@@ -135,7 +135,7 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
   return (
     <main className="kw au">
       <section className="kw-head">
-        <span className="eyebrow">Audio check</span>
+        <span className="eyebrow">오디오 분석</span>
         <h1>음량과 실제 음질 확인</h1>
         <p className="muted">
           음원 파일을 넣으면 통합 음량(LUFS)·트루 피크·음량 범위를 재고, 스펙트럼으로 고역이 잘린 곳을 찾아 "가짜 320"이나 MP3를 바꾼 무손실 파일을 가려내요. 파일은 이
@@ -240,7 +240,7 @@ function Detail({ item, track, weights }: { item: AudioItem; track?: Track; weig
         <p className="small au-link">
           라이브러리 곡: <b>{track.artist ? `${track.artist} – ` : ''}{track.title}</b>
           {track.bitrateKbps ? ` · 태그 ${track.bitrateKbps}kbps` : ''}
-          {track.fileType ? ` · ${track.fileType.toUpperCase()}` : ''} · <a href="#/gig">Gig check에서 보기 →</a>
+          {track.fileType ? ` · ${track.fileType.toUpperCase()}` : ''} · <a href="#/gig">공연 점검에서 보기 →</a>
         </p>
       )}
 

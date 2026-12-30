@@ -125,7 +125,7 @@ export function DupesPanel({ resetKey, dir, entries, library, onApplied }: {
             })}
           </div>)}
         </div>
-        {chosenInLibrary.length > 0 && <p className="small warn">옮길 파일 중 {chosenInLibrary.length}개는 불러온 DJ 라이브러리에 등록돼 있어요. 옮기면 DJ 앱에서 "파일 없음"이 되고, 그 곡의 큐·플레이리스트를 잃을 수 있어요. Gig check의 중복 합치기로 큐를 먼저 옮기는 걸 권해요.</p>}
+        {chosenInLibrary.length > 0 && <p className="small warn">옮길 파일 중 {chosenInLibrary.length}개는 불러온 DJ 라이브러리에 등록돼 있어요. 옮기면 DJ 앱에서 "파일 없음"이 되고, 그 곡의 큐·플레이리스트를 잃을 수 있어요. 공연 점검의 중복 합치기로 큐를 먼저 옮기는 걸 권해요.</p>}
         {!library && <p className="small muted">DJ 앱 라이브러리를 불러오면, 등록된 파일을 남기도록 추천하고 옮길 때 경고해 드려요.</p>}
 
         {!confirming ? <div className="fw-actions">

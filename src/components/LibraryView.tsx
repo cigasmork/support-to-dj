@@ -74,6 +74,7 @@ export function LibraryView({
   onToggleShort?: (on: boolean) => Promise<boolean>;
 }) {
   const [shortNote, setShortNote] = useState<string>();
+  const [tab, setTab] = useState<'tracks' | 'stats'>('tracks');
   const summary = useMemo(() => computeSummary(library), [library]);
   const [query, setQuery] = useState('');
   const [playlistId, setPlaylistId] = useState<string | null>(null);
@@ -116,6 +117,10 @@ export function LibraryView({
   const skippedTotal = Object.values(library.skipped).reduce((a, b) => a + b, 0);
   const maxKey = Math.max(1, ...summary.keys.map((k) => k.count));
 
+  const isSerato = library.platform === 'serato';
+  const cues = onUpdate && <SeratoCues library={library} onUpdate={onUpdate} />;
+  const sortable = !playlist || !!query;
+
   return (
     <main className="lib">
       <section className="lib-head">
@@ -132,7 +137,7 @@ export function LibraryView({
         </div>
         <div className="lib-actions">
           <a className="ghost" href="#/gig">
-            Gig check →
+            공연 점검 →
           </a>
           <button className="ghost" onClick={onReset}>
             다른 파일
@@ -140,7 +145,7 @@ export function LibraryView({
           <MoreMenu>
             <button onClick={download}>JSON으로 저장</button>
             {stored && (
-              <button className="danger" onClick={onForget} title="이 브라우저에 저장된 라이브러리와 Gig check 표시를 지웁니다">
+              <button className="danger" onClick={onForget} title="이 브라우저에 저장된 라이브러리와 공연 점검 표시를 지웁니다">
                 라이브러리 지우기
               </button>
             )}
@@ -148,19 +153,13 @@ export function LibraryView({
         </div>
       </section>
 
-      {onUpdate && <SeratoCues library={library} onUpdate={onUpdate} />}
-
-      <section className="stats">
-        <Stat label="BPM 있음" value={`${pct(summary.withBpm)}%`} sub={summary.bpmMedian ? `중앙값 ${Math.round(summary.bpmMedian)}` : undefined} />
-        <Stat label="키 있음" value={`${pct(summary.withKey)}%`} sub={`${summary.trackCount - summary.withKey}곡 없음`} />
-        <Stat label="핫큐 있는 곡" value={`${pct(summary.withHotCues)}%`} sub={`핫큐 ${summary.hotCueCount.toLocaleString()}개`} />
-        <Stat label="320 미만 손실 압축" value={summary.lowBitrate.toLocaleString()} sub="곡" warn={summary.lowBitrate > 0} />
-        <Stat label="플레이리스트" value={summary.playlistCount.toLocaleString()} />
-        <Stat label="총 길이" value={fmtHours(summary.totalDurationSec)} sub={summary.firstAdded ? `${summary.firstAdded.slice(0, 4)}년부터` : undefined} />
-      </section>
+      {isSerato && cues}
 
       {(library.warnings.length > 0 || skippedTotal > 0) && (
-        <section className="notes">
+        <details className="notes">
+          <summary>
+            {[skippedTotal > 0 && `건너뛴 항목 ${skippedTotal.toLocaleString()}개`, library.warnings.length > 0 && `읽으면서 알린 점 ${library.warnings.length}개`].filter(Boolean).join(' · ')}
+          </summary>
           {skippedTotal > 0 && (
             <p>
               건너뜀: {library.skipped.tooShort ? `짧은 파일 ${library.skipped.tooShort} ` : ''}
@@ -180,7 +179,7 @@ export function LibraryView({
           {library.warnings.map((w) => (
             <p key={w}>{w}</p>
           ))}
-        </section>
+        </details>
       )}
       {(includeShort || shortNote) && onToggleShort && (
         <section className="notes">
@@ -196,33 +195,65 @@ export function LibraryView({
         </section>
       )}
 
-      <section className="dist">
-        <div>
-          <h2>키 분포</h2>
-          <div className="keybars">
-            {summary.keys.map((k) => (
-              <div key={k.camelot} className="keybar">
-                <KeyChip camelot={k.camelot} />
-                <span className="bar" style={{ width: `${(k.count / maxKey) * 100}%` }} />
-                <span className="muted small">{k.count}</span>
-              </div>
-            ))}
-          </div>
+      <div className="lib-bar">
+        <div className="seg" role="group" aria-label="보기">
+          <button className={tab === 'tracks' ? 'on' : ''} aria-pressed={tab === 'tracks'} onClick={() => setTab('tracks')}>
+            곡 목록
+          </button>
+          <button className={tab === 'stats' ? 'on' : ''} aria-pressed={tab === 'stats'} onClick={() => setTab('stats')}>
+            통계
+          </button>
         </div>
-        <div>
-          <h2>장르</h2>
-          <ol className="genres">
-            {summary.genres.map((g) => (
-              <li key={g.name}>
-                <span>{g.name}</span>
-                <span className="muted">{g.count}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+        {tab === 'tracks' && (
+          <ul className="lib-sum" aria-label="요약">
+            <li>BPM <b>{pct(summary.withBpm)}%</b></li>
+            <li>키 <b>{pct(summary.withKey)}%</b></li>
+            <li>핫큐 <b>{pct(summary.withHotCues)}%</b></li>
+            <li className={summary.lowBitrate > 0 ? 'warn' : ''}>320 미만 <b>{summary.lowBitrate.toLocaleString()}곡</b></li>
+            <li>총 <b>{fmtHours(summary.totalDurationSec)}</b></li>
+          </ul>
+        )}
+      </div>
 
-      <section className="browser">
+      {/* 큐를 읽는 도중에 탭을 바꿔도 끊기지 않게 떼지 않고 숨기기만 한다 */}
+      <div className="lib-stats" hidden={tab !== 'stats'}>
+        <section className="stats">
+          <Stat label="BPM 있음" value={`${pct(summary.withBpm)}%`} sub={summary.bpmMedian ? `중앙값 ${Math.round(summary.bpmMedian)}` : undefined} />
+          <Stat label="키 있음" value={`${pct(summary.withKey)}%`} sub={`${summary.trackCount - summary.withKey}곡 없음`} />
+          <Stat label="핫큐 있는 곡" value={`${pct(summary.withHotCues)}%`} sub={`핫큐 ${summary.hotCueCount.toLocaleString()}개`} />
+          <Stat label="320 미만 손실 압축" value={summary.lowBitrate.toLocaleString()} sub="곡" warn={summary.lowBitrate > 0} />
+          <Stat label="플레이리스트" value={summary.playlistCount.toLocaleString()} />
+          <Stat label="총 길이" value={fmtHours(summary.totalDurationSec)} sub={summary.firstAdded ? `${summary.firstAdded.slice(0, 4)}년부터` : undefined} />
+        </section>
+        <section className="dist">
+          <div>
+            <h2>키 분포</h2>
+            <div className="keybars">
+              {summary.keys.map((k) => (
+                <div key={k.camelot} className="keybar">
+                  <KeyChip camelot={k.camelot} />
+                  <span className="bar" style={{ width: `${(k.count / maxKey) * 100}%` }} />
+                  <span className="muted small">{k.count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h2>장르</h2>
+            <ol className="genres">
+              {summary.genres.map((g) => (
+                <li key={g.name}>
+                  <span>{g.name}</span>
+                  <span className="muted">{g.count}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+        {!isSerato && cues}
+      </div>
+
+      <section className="browser" hidden={tab !== 'tracks'}>
         <aside className="playlists">
           <button className={!playlist ? 'on' : ''} onClick={() => setPlaylistId(null)}>
             전체 컬렉션 <span className="muted">{library.tracks.length}</span>
@@ -238,6 +269,8 @@ export function LibraryView({
         <div className="tracks">
           <input
             className="search"
+            type="search"
+            aria-label="곡 찾기"
             placeholder="제목, 아티스트, 장르, 키(8A), BPM으로 찾기"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -250,10 +283,12 @@ export function LibraryView({
                     <th
                       key={c.key}
                       className={c.num ? 'num' : ''}
-                      onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key ? (-s.dir as 1 | -1) : c.num ? -1 : 1 }))}
+                      aria-sort={sortable && sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
                     >
-                      {c.label}
-                      {sort.key === c.key && (!playlist || query) ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                      <button onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key ? (-s.dir as 1 | -1) : c.num ? -1 : 1 }))}>
+                        {c.label}
+                        {sortable && sort.key === c.key ? <span aria-hidden>{sort.dir === 1 ? ' ↑' : ' ↓'}</span> : ''}
+                      </button>
                     </th>
                   ))}
                 </tr>
@@ -272,7 +307,7 @@ export function LibraryView({
                         <a
                           className="key-link"
                           href={`#/keys?${new URLSearchParams({ k: t.camelot, t: t.id, ...(t.bpm ? { bpm: String(Math.round(t.bpm * 10) / 10) } : {}) })}`}
-                          title="Key wheel에서 이 곡 다음에 섞을 곡 보기"
+                          title="키 휠에서 이 곡 다음에 섞을 곡 보기"
                         >
                           <KeyChip camelot={t.camelot} />
                         </a>

@@ -466,7 +466,7 @@ export function SetBuilderView({ library, onLoadSample }: { library?: ParsedLibr
 function Head() {
   return (
     <section className="kw-head">
-      <span className="eyebrow">Set builder</span>
+      <span className="eyebrow">셋 만들기</span>
       <h1>에너지 곡선으로 셋 만들기</h1>
       <p className="muted">
         길이와 에너지 흐름을 정하면 내 라이브러리에서 키가 맞고 템포가 자연스럽게 이어지는 순서를 찾습니다. 마음에 드는 곡은 고정하고, 나머지는 다시 뽑으세요.

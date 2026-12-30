@@ -1,5 +1,6 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DropZone } from './components/DropZone';
+import { SideNav, type Route } from './components/SideNav';
 import { lazyView, preloadWhenIdle } from './lib/lazy-view';
 import { parseInWorker } from './lib/library/client';
 import { includeShortSaved, saveIncludeShort, type ParsedLibrary } from './lib/library/types';
@@ -18,8 +19,6 @@ type LibState =
       stored: boolean;
       savedAt?: string;
     };
-
-type Route = 'library' | 'keys' | 'gig' | 'set' | 'crates' | 'match' | 'tidy' | 'audio' | 'convert' | 'folder';
 
 function routeFromHash(): Route {
   if (location.hash.startsWith('#/folder')) return 'folder';
@@ -222,54 +221,19 @@ export default function App() {
   const toggleFixed = useCallback((k: string) => updateFixed((s) => (s.has(k) ? s.delete(k) : s.add(k))), [updateFixed]);
   const clearFixed = useCallback((keys: string[]) => updateFixed((s) => keys.forEach((k) => s.delete(k))), [updateFixed]);
 
-  // 좁은 화면에서는 탭 줄이 옆으로 스크롤되므로 현재 탭이 보이게 한다
-  useEffect(() => {
-    const el = document.querySelector<HTMLElement>('.tabs a.on');
-    const bar = el?.parentElement;
-    if (el && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = el.offsetLeft - bar.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2;
+  // 화면을 옮기면 맨 위부터 보여 준다(새로 고침 때는 브라우저가 기억한 위치를 그대로 둔다)
+  const shownRoute = useRef(route);
+  useLayoutEffect(() => {
+    if (shownRoute.current === route) return;
+    shownRoute.current = route;
+    window.scrollTo(0, 0);
   }, [route]);
 
   return (
     <div className="app">
-      <header className="top">
-        <a className="brand" href="#/library">
-          <span className="brand-dot" aria-hidden />
-          crate reader
-        </a>
-        <nav className="tabs">
-          <a href="#/library" className={route === 'library' ? 'on' : ''}>
-            라이브러리{library ? ` · ${library.tracks.length.toLocaleString()}곡` : ''}
-          </a>
-          <a href="#/keys" className={route === 'keys' ? 'on' : ''}>
-            Key wheel
-          </a>
-          <a href="#/gig" className={route === 'gig' ? 'on' : ''}>
-            Gig check
-          </a>
-          <a href="#/set" className={route === 'set' ? 'on' : ''}>
-            Set builder
-          </a>
-          <a href="#/crates" className={route === 'crates' ? 'on' : ''}>
-            크레이트
-          </a>
-          <a href="#/match" className={route === 'match' ? 'on' : ''}>
-            목록 매칭
-          </a>
-          <a href="#/tidy" className={route === 'tidy' ? 'on' : ''}>
-            태그 정리
-          </a>
-          <a href="#/audio" className={route === 'audio' ? 'on' : ''}>
-            오디오 분석
-          </a>
-          <a href="#/folder" className={route === 'folder' ? 'on' : ''}>
-            폴더 살펴보기
-          </a>
-          <a href="#/convert" className={route === 'convert' ? 'on' : ''}>
-            WAV → FLAC
-          </a>
-        </nav>
-      </header>
+      <SideNav route={route} trackCount={library?.tracks.length} />
 
+      <div className="page">
       <Suspense fallback={<main className="intro"><p className="muted" role="status">화면을 불러오는 중…</p></main>}>
       {route === 'folder' ? (
         <FolderView library={library} />
@@ -333,6 +297,7 @@ export default function App() {
       )}
       </Suspense>
       <footer className="foot">업로드 없음 · 파일은 이 브라우저 안에서만 처리해요.</footer>
+      </div>
 
       <div className="toasts" role="status">
         {forgotten && (

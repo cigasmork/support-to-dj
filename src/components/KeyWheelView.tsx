@@ -127,7 +127,7 @@ export function KeyWheelView({ library, onLoadSample }: { library?: ParsedLibrar
   return (
     <main className="kw">
       <section className="kw-head">
-        <span className="eyebrow">Key wheel</span>
+        <span className="eyebrow">키 휠</span>
         <h1>다음에 뭘 섞을까</h1>
         <p className="muted">
           지금 키(또는 곡)를 고르면 어울리는 키 이동과{tracks ? ' 내 라이브러리에서 다음 곡' : ' 이동 방법'}을 보여줍니다. 휠의 칸을 누르면 그 키로 바뀝니다.
@@ -294,7 +294,7 @@ export function KeyWheelView({ library, onLoadSample }: { library?: ParsedLibrar
                   <>
                     {' '}
                     <a className="link" href="#/gig">
-                      Gig check에서 고치기 →
+                      공연 점검에서 고치기 →
                     </a>
                   </>
                 )}

@@ -224,7 +224,7 @@ export function ConvertView({ library }: { library?: ParsedLibrary }) {
     <main className="conv">
       <section className="conv-head">
         <div>
-          <span className="eyebrow">WAV → FLAC · 무손실</span>
+          <span className="eyebrow">FLAC 변환 · 무손실</span>
           <h1>FLAC으로 바꾸고 태그 넣기</h1>
           <p className="muted">
             변환한 파일은 다시 풀어서 원본과 샘플 하나하나 비교한 뒤에만 내려받을 수 있습니다. 이미 FLAC인 파일은 오디오를 그대로 두고 태그만 바꿉니다.

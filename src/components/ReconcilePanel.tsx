@@ -109,7 +109,7 @@ export function ReconcilePanel({ dirName, entries, library }: { dirName: string;
         {noCandidate.length > 0 && <details className="small">
           <summary>후보가 없는 곡 {noCandidate.length.toLocaleString()}곡</summary>
           <ul>{noCandidate.slice(0, SHOW).map((t) => <li key={t.id}>{label(t)} <span className="muted">· {t.location}</span></li>)}</ul>
-          <p className="muted">다른 폴더나 드라이브에 있거나 지워진 파일일 수 있어요. Gig check에서도 확인할 수 있어요.</p>
+          <p className="muted">다른 폴더나 드라이브에 있거나 지워진 파일일 수 있어요. 공연 점검에서도 확인할 수 있어요.</p>
         </details>}
       </section>}
 

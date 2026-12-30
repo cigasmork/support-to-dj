@@ -642,7 +642,7 @@ a.ghost {
   outline: 1px solid var(--acc);
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1340px) {
   .rec {
     grid-template-columns: 24px 100px minmax(0, 1fr) 84px auto;
   }

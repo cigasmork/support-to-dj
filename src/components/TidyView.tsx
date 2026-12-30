@@ -284,7 +284,7 @@ function TrackChanges({ track, changes, off, onToggle }: { track: Track; changes
 function Head() {
   return (
     <section className="kw-head">
-      <span className="eyebrow">Tag tidy</span>
+      <span className="eyebrow">태그 정리</span>
       <h1>태그·장르 정리</h1>
       <p className="muted">
         홍보 문구, 트랙 번호, 전부 대문자, 깨진 글자, 제각각인 장르 표기를 찾아 고칠 내용을 미리 보여 줘요. 고른 변경은 두 가지로 반영할 수 있어요.
@@ -294,7 +294,7 @@ function Head() {
         <li><b>Rekordbox XML·Traktor NML</b>: 음악 파일은 그대로 두고 DJ 앱의 곡 정보만 고칠 파일을 내려받아요. DJ 앱에서 가져와야 반영돼요.</li>
       </ul>
       <p className="muted small">
-        라이브러리 없이 폴더만으로 정리하려면 <a href="#/folder">폴더 살펴보기</a>의 "태그 정리" 탭을 쓰세요.
+        라이브러리 없이 폴더만으로 정리하려면 <a href="#/folder">폴더 화면</a>의 "태그 정리" 탭을 쓰세요.
       </p>
     </section>
   );

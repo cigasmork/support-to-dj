@@ -175,7 +175,7 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
         </p>}
       {plan.unmatched.length > 0 && <details className="small">
         <summary>파일을 못 찾은 곡 보기</summary>
-        <p className="muted">이 폴더 밖에 있거나, 옮겨졌거나, 이름이 바뀐 파일이에요. 폴더 살펴보기의 "라이브러리 대조"에서 찾을 수 있어요.</p>
+        <p className="muted">이 폴더 밖에 있거나, 옮겨졌거나, 이름이 바뀐 파일이에요. "폴더" 화면의 "라이브러리 대조"에서 찾을 수 있어요.</p>
         <ul>{plan.unmatched.slice(0, 50).map((t) => <li key={t.id}>{label(t)} <span className="muted">{t.location}</span></li>)}</ul>
         {plan.unmatched.length > 50 && <p className="muted">외 {plan.unmatched.length - 50}곡</p>}
       </details>}
@@ -237,7 +237,7 @@ export function LibraryWritePanel({ tracks, chosen, options, onClose }: {
       {report.problems.length > 0 && <ul className="small warn">{report.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
       {report.journal && <div className="fw-actions">
         <button className="ghost sm" onClick={() => undo(report.journal!)} disabled={!!busy}>방금 쓴 것 되돌리기</button>
-        <span className="small muted">나중에는 <a href="#/folder">폴더 살펴보기</a>의 "적용 기록"에서 되돌릴 수 있어요.</span>
+        <span className="small muted">나중에는 <a href="#/folder">폴더 화면</a>의 "적용 기록"에서 되돌릴 수 있어요.</span>
       </div>}
     </div>}
   </section>;
