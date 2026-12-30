@@ -16,10 +16,14 @@
   border-color: var(--acc);
   background: var(--acc-dim);
 }
-.au-drop-actions {
+.au-drop-actions,
+.au-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+.au-drop-actions {
   margin-top: 4px;
 }
 

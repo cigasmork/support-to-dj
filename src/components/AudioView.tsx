@@ -55,6 +55,35 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
     if (!selId) setSelId(ids[0]);
   };
 
+  // 화면 어디에 떨어뜨려도 받는다
+  const addRef = useRef(add);
+  addRef.current = add;
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+      setDrag(true);
+    };
+    // 창 밖으로 나갈 때만 relatedTarget이 비어 있다
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDrag(false);
+    };
+    const drop = (e: DragEvent) => {
+      setDrag(false);
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+      addRef.current(e.dataTransfer.files);
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', drop);
+    };
+  }, []);
+
   const sel = items.find((x) => x.id === selId) ?? items.find((x) => x.result);
   const done = items.filter((x) => x.result);
   const pairs = useMemo(
@@ -114,19 +143,7 @@ export function AudioView({ library }: { library: ParsedLibrary | undefined }) {
         </p>
       </section>
 
-      <div
-        className={`au-drop${drag ? ' over' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDrag(true);
-        }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDrag(false);
-          add(e.dataTransfer.files);
-        }}
-      >
+      <div className={`au-drop${drag ? ' over' : ''}`}>
         <b>음원 파일을 끌어다 놓으세요</b>
         <span className="muted small">WAV · AIFF · FLAC · MP3 · M4A · OGG. 여러 개나 폴더째 넣어도 돼요. 한 곡씩 차례로 분석하고, 같은 파일은 저장된 결과를 써요.</span>
         <div className="au-drop-actions">

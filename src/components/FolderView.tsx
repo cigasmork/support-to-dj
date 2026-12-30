@@ -42,17 +42,21 @@ export function FolderView({ library }: { library?: ParsedLibrary }) {
     </section>
     {canWriteFolders() && <FolderWorkspace library={library} />}
     <div className="au-card">
-      {canWriteFolders() && <p className="small muted">쓰기 권한 없이 목록만 보려면 아래 버튼을 쓰세요(Safari·Firefox도 됩니다).</p>}
-      <button className="btn-acc" onClick={() => input.current?.click()}>폴더 선택</button>
+      {canWriteFolders() && <p className="small muted">쓰기 권한 없이 음원 목록만 보고, 고른 곡을 분석할 수 있어요. 파일은 고치지 않습니다.</p>}
+      <div className="au-actions">
+        <button className={canWriteFolders() ? 'ghost' : 'btn-acc'} onClick={() => input.current?.click()}>{canWriteFolders() ? '목록만 보기' : '폴더 선택'}</button>
+      </div>
       <input ref={input} type="file" multiple hidden onChange={e => { choose(e.target.files); e.target.value = ''; }} />
       {scanned && <p role="status">전체 파일 {total.toLocaleString()}개 중 지원 음원 {files.length.toLocaleString()}개 · 선택 {selected.size.toLocaleString()}곡</p>}
       {scanned && !files.length && <p className="muted">지원하는 음원 파일을 찾지 못했습니다.</p>}
     </div>
     {files.length > 0 && <section className="au-card">
-      <label>경로 검색 <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="파일명 또는 폴더명" /></label>{' '}
-      <button className="ghost sm" onClick={() => selectVisible(true)}>검색 결과 전체 선택</button>{' '}
-      <button className="ghost sm" onClick={() => selectVisible(false)}>검색 결과 선택 해제</button>{' '}
-      <button className="btn-acc" onClick={analyze} disabled={!selected.size}>선택한 곡 분석하기 ({selected.size})</button>
+      <label>경로 검색 <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="파일명 또는 폴더명" /></label>
+      <div className="au-actions">
+        <button className="ghost sm" onClick={() => selectVisible(true)}>검색 결과 전체 선택</button>
+        <button className="ghost sm" onClick={() => selectVisible(false)}>검색 결과 선택 해제</button>
+        <button className="btn-acc" onClick={analyze} disabled={!selected.size}>선택한 곡 분석하기 ({selected.size})</button>
+      </div>
       <p className="small muted">검색 결과 {visible.length.toLocaleString()}곡{visible.length > 500 ? ' 중 처음 500곡 표시. 전체 선택은 모든 검색 결과에 적용됩니다.' : ''}</p>
       <div style={{ maxHeight: 480, overflow: 'auto' }}>
         {visible.slice(0, 500).map(file => <label key={pathOf(file)} style={{ display: 'block', padding: '4px 0', overflowWrap: 'anywhere' }}>

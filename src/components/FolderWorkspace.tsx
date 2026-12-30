@@ -94,7 +94,7 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
     try {
       const d = await pickFolder();
       if (!d) return;
-      if (!(await ensurePermission(d, 'readwrite'))) { setError('쓰기 권한을 받지 못했습니다. 미리보기만 하려면 아래 "폴더 선택"을 쓰세요.'); return; }
+      if (!(await ensurePermission(d, 'readwrite'))) { setError('쓰기 권한을 받지 못했습니다. 목록만 보려면 아래 "목록만 보기"를 쓰세요.'); return; }
       setDir(d); setAccess('granted'); await rememberFolder(d); await scan(d);
     } catch (e) { setError(e instanceof Error ? e.message : '폴더를 열지 못했습니다.'); }
   };
@@ -240,7 +240,7 @@ export function FolderWorkspace({ library }: { library?: ParsedLibrary }) {
       </div>
       <div className="fw-actions">
         {access === 'remembered' && dir && <button className="btn-acc" onClick={reopen}>“{dir.name}” 다시 열기</button>}
-        <button className={access === 'remembered' ? 'ghost' : 'btn-acc'} onClick={open} disabled={!!progress}>{dir ? '다른 폴더 열기' : '폴더 열기'}</button>
+        <button className={access === 'remembered' ? 'ghost' : 'btn-acc'} onClick={open} disabled={!!progress}>{dir ? '다른 폴더 열기' : '폴더 열어서 고치기'}</button>
         {access === 'granted' && dir && <button className="ghost sm" onClick={() => scan(dir)} disabled={!!progress}>다시 훑기</button>}
         {dir && <button className="ghost sm" onClick={forget}>폴더 잊기</button>}
       </div>

@@ -92,6 +92,11 @@ export async function clearLibrary(): Promise<void> {
   await del(['library', 'gig-fixed']);
 }
 
+/** 지운 라이브러리를 저장 시각과 "고쳤음" 표시까지 그대로 되돌린다. */
+export async function restoreLibrary(v: SavedLibrary, fixed: string[]): Promise<boolean> {
+  return (await put('library', v)) && (await put('gig-fixed', fixed));
+}
+
 /** Gig check "고쳤음" 표시(이슈 키 목록) */
 export async function loadFixed(): Promise<string[]> {
   const v = await get<string[]>('gig-fixed');

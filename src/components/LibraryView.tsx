@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { computeSummary } from '../lib/library/summary';
 import { parseCamelot } from '../lib/library/keys';
 import { KeyChip } from './KeyChip';
+import { MoreMenu } from './MoreMenu';
 import { SeratoCues } from './SeratoCues';
 import { PLATFORM_LABEL, type ParsedLibrary, type Track } from '../lib/library/types';
 
@@ -130,18 +131,20 @@ export function LibraryView({
           </p>
         </div>
         <div className="lib-actions">
-          <button className="ghost" onClick={download}>
-            JSON으로 저장
-          </button>
           <a className="ghost" href="#/gig">
             Gig check →
           </a>
           <button className="ghost" onClick={onReset}>
             다른 파일
           </button>
-          <button className="ghost" onClick={onForget} title="이 브라우저에 저장된 라이브러리와 Gig check 표시를 지웁니다">
-            라이브러리 지우기
-          </button>
+          <MoreMenu>
+            <button onClick={download}>JSON으로 저장</button>
+            {stored && (
+              <button className="danger" onClick={onForget} title="이 브라우저에 저장된 라이브러리와 Gig check 표시를 지웁니다">
+                라이브러리 지우기
+              </button>
+            )}
+          </MoreMenu>
         </div>
       </section>
 

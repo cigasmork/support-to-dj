@@ -210,9 +210,11 @@ export function TidyView({ library, onLoadSample }: { library: ParsedLibrary | u
       {writing && <LibraryWritePanel tracks={library.tracks} chosen={chosen} options={options} onClose={() => setWriting(false)} />}
 
       <section className="au-card" aria-label="변경 제안 검색과 선택">
-        <label>곡·아티스트·변경 내용 검색 <input type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(PAGE); }} placeholder="예: 아티스트 이름" /></label>{' '}
-        <button className="ghost sm" onClick={() => toggleOff(grouped.flatMap(([, list]) => list.map(changeKey)), true)}>표시된 제안 전체 선택</button>{' '}
-        <button className="ghost sm" onClick={() => toggleOff(grouped.flatMap(([, list]) => list.map(changeKey)), false)}>표시된 제안 전체 선택 해제</button>
+        <label>곡·아티스트·변경 내용 검색 <input type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(PAGE); }} placeholder="예: 아티스트 이름" /></label>
+        <div className="au-actions">
+          <button className="ghost sm" onClick={() => toggleOff(grouped.flatMap(([, list]) => list.map(changeKey)), true)}>표시된 제안 전체 선택</button>
+          <button className="ghost sm" onClick={() => toggleOff(grouped.flatMap(([, list]) => list.map(changeKey)), false)}>표시된 제안 전체 선택 해제</button>
+        </div>
         <p className="small muted">검색·규칙 필터에 해당하는 {grouped.length.toLocaleString()}곡 · 전체 제안 중 {chosen.length.toLocaleString()}칸 선택. 각 항목에서 변경 전과 후를 확인하세요.</p>
       </section>
 

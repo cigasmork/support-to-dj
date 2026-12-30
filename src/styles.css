@@ -80,15 +80,97 @@ h2 {
   border-radius: 50%;
   background: radial-gradient(circle, var(--bg) 0 2px, var(--acc) 3px);
 }
-.top-note {
+.foot {
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
   font-size: 12px;
   color: var(--mute);
+}
+
+/* 화면 아래 알림(되돌리기 등) */
+.toasts {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 10px 10px 10px 18px;
+  background: var(--panel);
+  border: 1px solid var(--mute);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  font-size: 14px;
+}
+.toast button {
+  flex: none;
+}
+.toast button.link {
+  padding: 8px;
+  font-weight: 700;
+}
+.toast-x {
+  background: none;
+  border: 0;
+  padding: 8px 10px;
+  color: var(--mute);
+}
+
+/* 더보기 메뉴 */
+.more {
+  position: relative;
+}
+.more > summary {
+  list-style: none;
+  cursor: pointer;
   white-space: nowrap;
 }
-@media (max-width: 1180px) {
-  .top-note {
-    display: none;
-  }
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+.more > summary:hover {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+.more-items {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+}
+.more-items button {
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  text-align: left;
+}
+.more-items button:hover {
+  background: var(--bg2);
+}
+.more-items .danger {
+  color: var(--bad);
 }
 
 /* 시작 화면 */
@@ -469,9 +551,6 @@ td.warn {
   .app {
     padding: 0 16px 48px;
   }
-  .top-note {
-    display: none;
-  }
   .dist,
   .browser {
     grid-template-columns: 1fr;
@@ -504,6 +583,11 @@ a.brand {
   gap: 4px;
   margin-right: auto;
   margin-left: 24px;
+  /* 자리가 모자라면 페이지가 아니라 탭 줄만 옆으로 스크롤한다 */
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 .tabs a {
   color: var(--mute);
@@ -770,6 +854,12 @@ tr.sub p {
 .tabs a {
   white-space: nowrap;
 }
+@media (max-width: 1279px) {
+  /* 스크롤바가 탭에 겹치지 않게 */
+  .tabs {
+    padding-bottom: 6px;
+  }
+}
 @media (max-width: 600px) {
   .top {
     flex-wrap: wrap;
@@ -779,7 +869,6 @@ tr.sub p {
     order: 3;
     width: 100%;
     margin: 0;
-    overflow-x: auto;
   }
 }
 
